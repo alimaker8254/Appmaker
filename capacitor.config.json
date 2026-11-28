@@ -1,0 +1,6 @@
+{
+  "appId": "com.lpmanager.game",
+  "appName": "LP Manager",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
