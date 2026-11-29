@@ -1,12 +1,24 @@
-# Telegram Echo Bot
+# VoiceFX Studio
 
-A minimal Telegram bot that copies each incoming message back to the same chat.
+Android audio editor with a dark neon-purple interface.
 
-## Setup
+## Features
+- Pick an audio file using Android's document picker.
+- Preview playback with pitch and speed controls.
+- Export processed audio as MP3, WAV, or M4A.
+- Audio processing is performed locally with FFmpegKit.
 
-1. Open **Settings → Secrets and variables → Actions** in this repository.
-2. Select **New repository secret**.
-3. Set the name to `BOT_TOKEN` and paste the token from BotFather as the secret value.
-4. Open the **Actions** tab, choose **Telegram Echo Bot**, and select **Run workflow**.
+## Build
+The GitHub Actions workflow builds a debug APK on every push to `main`, and can also be started manually from the Actions tab.
 
-The workflow also starts on a schedule. GitHub-hosted Actions are not a guaranteed 24/7 hosting service; scheduled runs can be delayed, and each run is limited to 350 minutes.
+After a successful run:
+1. Open **Actions** in this repository.
+2. Open the latest **Build VoiceFX Studio APK** run.
+3. Download the **VoiceFX-Studio-debug** artifact.
+4. Extract the ZIP and install `app-debug.apk` on an Android device.
+
+## Notes
+- Requires Android 7.0 (API 24) or newer.
+- The preview uses Android playback parameters. Export applies FFmpeg audio filters and encoders.
+- The APK is a debug build and is not signed for Play Store release.
+- FFmpegKit is a third-party dependency; verify its licensing and distribution terms before publishing.
