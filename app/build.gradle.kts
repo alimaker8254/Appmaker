@@ -30,5 +30,6 @@ android {
 }
 
 dependencies {
-    implementation("com.arthenica:ffmpeg-kit-full:6.0-2")
+    // FFmpegKit's original Maven artifacts were retired; use the maintained LGPL drop-in.
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9")
 }
