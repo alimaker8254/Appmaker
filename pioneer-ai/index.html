@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b16">
+  <title>PIONEER Ai | تولید تصویر با هوش مصنوعی</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#29245c 0,transparent 55%),#090b16;color:#f5f4ff;font-family:Tahoma,Arial,sans-serif}
+    .wrap{width:min(920px,92%);margin:auto;padding:42px 0}.brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:38px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#9b7bff,#4c38b8);display:grid;place-items:center;font-size:25px;box-shadow:0 8px 30px #7152e655}.brand h1{font-size:25px;letter-spacing:1px;margin:0}.brand span{color:#a995ff}.tag{text-align:center;color:#aaa7c6;font-size:14px;margin-top:8px}
+    .panel{background:#121426;border:1px solid #292b49;border-radius:24px;padding:26px;box-shadow:0 20px 70px #0005}.panel h2{font-size:19px;margin:0 0 18px}.hint{color:#aaa9c3;font-size:13px;line-height:1.9;margin:0 0 14px}
+    textarea{width:100%;min-height:125px;resize:vertical;border-radius:15px;border:1px solid #363858;background:#0b0e1d;color:white;padding:16px;font:15px/2 Tahoma,Arial;outline:none}textarea:focus{border-color:#9b7bff}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}.controls label{color:#c9c6e1;font-size:13px;display:grid;gap:8px;flex:1;min-width:145px}select{background:#0b0e1d;color:white;border:1px solid #363858;border-radius:12px;padding:12px;font:14px Tahoma}
+    button{width:100%;border:0;border-radius:14px;margin-top:20px;padding:15px;background:linear-gradient(100deg,#9876ff,#6748d6);color:white;font:bold 16px Tahoma;cursor:pointer}button:disabled{opacity:.6;cursor:not-allowed}
+    .preview{margin-top:20px;min-height:190px;border:1px dashed #414365;border-radius:18px;display:grid;place-items:center;text-align:center;padding:22px;color:#aaa9c3;line-height:2}.preview .symbol{font-size:38px}.foot{text-align:center;color:#77758f;font-size:12px;margin-top:22px}
+    @media(max-width:560px){.wrap{padding:28px 0}.panel{padding:18px}.brand h1{font-size:22px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="brand"><div class="logo">✦</div><div><h1>PIONEER <span>Ai</span></h1><div class="tag">ایده‌ات را به تصویر تبدیل کن</div></div></header>
+    <section class="panel">
+      <h2>چه تصویری در ذهن داری؟</h2>
+      <p class="hint">توضیح تصویرت را بنویس. هرچه جزئیات بیشتری بدهی، نتیجه دقیق‌تر می‌شود.</p>
+      <textarea id="prompt" placeholder="مثلاً: یک شهر آینده‌نگر در شب، نورهای نئونی بنفش و آبی، سبک سینمایی و واقع‌گرایانه..."></textarea>
+      <div class="controls">
+        <label>سبک تصویر<select id="style"><option>واقع‌گرایانه</option><option>انیمه</option><option>هنری و نقاشی</option><option>سه‌بعدی</option><option>سینمایی</option></select></label>
+        <label>نسبت تصویر<select id="ratio"><option value="1:1">مربع (1:1)</option><option value="16:9">افقی (16:9)</option><option value="9:16">عمودی (9:16)</option></select></label>
+      </div>
+      <button id="generate">ساخت تصویر</button>
+      <div class="preview" id="preview"><div><div class="symbol">▧</div>تصویر ساخته‌شده اینجا نمایش داده می‌شود</div></div>
+    </section>
+    <div class="foot">PIONEER Ai · نسخه اولیه رابط کاربری</div>
+  </main>
+  <script>
+    document.getElementById('generate').addEventListener('click',()=>{
+      const p=document.getElementById('prompt').value.trim();
+      const box=document.getElementById('preview');
+      if(!p){box.textContent='اول توضیح تصویر را بنویس.';return;}
+      box.textContent='رابط کاربری آماده است؛ برای تولید واقعی تصویر باید سرویس هوش مصنوعی رایگان را به آن متصل کنیم.';
+    });
+  </script>
+</body>
+</html>
