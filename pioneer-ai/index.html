@@ -33,11 +33,31 @@
     <div class="foot">PIONEER Ai · نسخه اولیه رابط کاربری</div>
   </main>
   <script>
-    document.getElementById('generate').addEventListener('click',()=>{
+    document.getElementById('generate').addEventListener('click', async()=>{
       const p=document.getElementById('prompt').value.trim();
       const box=document.getElementById('preview');
+      const btn=document.getElementById('generate');
       if(!p){box.textContent='اول توضیح تصویر را بنویس.';return;}
-      box.textContent='رابط کاربری آماده است؛ برای تولید واقعی تصویر باید سرویس هوش مصنوعی رایگان را به آن متصل کنیم.';
+      btn.disabled=true; btn.textContent='در حال ساخت تصویر...';
+      box.textContent='هوش مصنوعی در حال ساخت تصویر توست؛ ممکن است کمی طول بکشد.';
+      try {
+        const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,style:document.getElementById('style').value})});
+        const data=await response.json();
+        if(!response.ok) throw new Error(data.error||'خطا در ساخت تصویر');
+        box.innerHTML='';
+        const img=document.createElement('img');
+        img.src=data.image; img.alt='تصویر ساخته‌شده با PIONEER Ai';
+        img.style.cssText='max-width:100%;height:auto;border-radius:14px';
+        box.appendChild(img);
+        const link=document.createElement('a');
+        link.href=data.image; link.download='pioneer-ai-image.jpg'; link.textContent='ذخیره تصویر';
+        link.style.cssText='display:block;color:#c5b4ff;margin-top:14px;text-decoration:none';
+        box.appendChild(link);
+      } catch(error) {
+        box.textContent=error.message;
+      } finally {
+        btn.disabled=false; btn.textContent='ساخت تصویر';
+      }
     });
   </script>
 </body>
