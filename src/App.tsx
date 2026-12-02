@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import {
   Activity, ArrowLeft, Bell, CalendarDays, ChevronLeft, ChevronRight,
   CircleDot, Clock3, Crown, Flame, Goal, Home, Menu, Moon, Search,
-  Settings2, Shield, Shirt, Sun, Swords, Trophy, Users, X
+  Settings2, Shield, Shirt, Sun, RefreshCw, Trophy, Users, X
 } from 'lucide-react'
 
 type Tab = 'home' | 'leagues' | 'teams' | 'tactics' | 'stats'
@@ -22,16 +22,30 @@ const leagues = [
 ]
 
 const clubs = [
-  { name: 'Real Madrid', country: 'اسپانیا', short: 'RMA', color: '#e4c96e' },
-  { name: 'Manchester City', country: 'انگلستان', short: 'MCI', color: '#68b7dc' },
-  { name: 'Barcelona', country: 'اسپانیا', short: 'BAR', color: '#a94b72' },
-  { name: 'Bayern Munich', country: 'آلمان', short: 'BAY', color: '#d94a4a' },
-  { name: 'Liverpool', country: 'انگلستان', short: 'LIV', color: '#d94d4d' },
-  { name: 'Inter', country: 'ایتالیا', short: 'INT', color: '#4387cf' },
+  { name: 'Real Madrid', country: 'Spain', short: 'RMA', color: '#e4c96e', logo: 'https://crests.football-data.org/86.png' },
+  { name: 'Manchester City', country: 'England', short: 'MCI', color: '#68b7dc', logo: 'https://crests.football-data.org/65.png' },
+  { name: 'Barcelona', country: 'Spain', short: 'BAR', color: '#a94b72', logo: 'https://crests.football-data.org/81.png' },
+  { name: 'Bayern Munich', country: 'Germany', short: 'BAY', color: '#d94a4a', logo: 'https://crests.football-data.org/5.png' },
+  { name: 'Liverpool', country: 'England', short: 'LIV', color: '#d94d4d', logo: 'https://crests.football-data.org/64.png' },
+  { name: 'Inter', country: 'Italy', short: 'INT', color: '#4387cf', logo: 'https://crests.football-data.org/108.png' },
+  { name: 'Arsenal', country: 'England', short: 'ARS', color: '#db4545', logo: 'https://crests.football-data.org/57.png' },
+  { name: 'Chelsea', country: 'England', short: 'CHE', color: '#397bc9', logo: 'https://crests.football-data.org/61.png' },
+  { name: 'Manchester United', country: 'England', short: 'MUN', color: '#d94d4d', logo: 'https://crests.football-data.org/66.png' },
+  { name: 'Paris Saint-Germain', country: 'France', short: 'PSG', color: '#4778bc', logo: 'https://crests.football-data.org/524.png' },
+  { name: 'Juventus', country: 'Italy', short: 'JUV', color: '#aeb4b1', logo: 'https://crests.football-data.org/109.png' },
+  { name: 'Borussia Dortmund', country: 'Germany', short: 'BVB', color: '#e6c63c', logo: 'https://crests.football-data.org/4.png' },
+  { name: 'Atlético Madrid', country: 'Spain', short: 'ATM', color: '#d94d5a', logo: 'https://crests.football-data.org/78.png' },
+  { name: 'AC Milan', country: 'Italy', short: 'MIL', color: '#d94d4d', logo: 'https://crests.football-data.org/98.png' },
+  { name: 'Napoli', country: 'Italy', short: 'NAP', color: '#4c9bd4', logo: 'https://crests.football-data.org/113.png' },
+  { name: 'Tottenham Hotspur', country: 'England', short: 'TOT', color: '#7894bc', logo: 'https://crests.football-data.org/73.png' },
+  { name: 'Bayer Leverkusen', country: 'Germany', short: 'B04', color: '#d94d4d', logo: 'https://crests.football-data.org/3.png' },
+  { name: 'Benfica', country: 'Portugal', short: 'BEN', color: '#d94d4d', logo: 'https://crests.football-data.org/190.png' },
+  { name: 'FC Porto', country: 'Portugal', short: 'POR', color: '#4387cf', logo: 'https://crests.football-data.org/503.png' },
+  { name: 'Ajax', country: 'Netherlands', short: 'AJA', color: '#d94d4d', logo: 'https://crests.football-data.org/678.png' },
 ]
 
-function Crest({ label, color, small = false }: { label: string; color: string; small?: boolean }) {
-  return <div className={small ? 'crest crest-small' : 'crest'} style={{ '--crest': color } as CSSProperties}>{label}</div>
+function Crest({ label, color, small = false, src }: { label: string; color: string; small?: boolean; src?: string }) {
+  return <div className={small ? 'crest crest-small' : 'crest'} style={{ '--crest': color } as CSSProperties}>{src ? <img src={src} alt={label + ' crest'} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }} /> : label}</div>
 }
 
 function App() {
@@ -45,7 +59,7 @@ function App() {
     { id: 'home' as Tab, label: 'خانه', icon: Home },
     { id: 'leagues' as Tab, label: 'لیگ‌ها', icon: Trophy },
     { id: 'teams' as Tab, label: 'تیم‌ها', icon: Shield },
-    { id: 'tactics' as Tab, label: 'تاکتیک‌ها', icon: Swords },
+    { id: 'tactics' as Tab, label: 'تاکتیک‌ها', icon: RefreshCw },
     { id: 'stats' as Tab, label: 'آمار', icon: Activity },
   ]
 
@@ -106,7 +120,7 @@ function App() {
 
           {tab === 'leagues' && <section className="section"><div className="section-heading"><div><span className="section-kicker">COMPETITIONS</span><h2>لیگ‌ها و رقابت‌ها</h2></div></div><div className="directory-grid">{leagues.map(league => <article className="directory-card" key={league.name}><div className="league-mark large" style={{ '--league': league.color } as CSSProperties}>{league.mark}</div><div><h3>{league.name}</h3><p>{league.country} · {league.teams} تیم</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div><p className="demo-note">فهرست لیگ‌ها در نسخه اولیه نمایشی است.</p></section>}
 
-          {tab === 'teams' && <section className="section"><div className="section-heading"><div><span className="section-kicker">CLUB DIRECTORY</span><h2>تیم‌های فوتبال</h2></div><span className="result-count">{filteredClubs.length} تیم</span></div><div className="directory-grid">{filteredClubs.map(club => <article className="directory-card" key={club.short}><Crest label={club.short} color={club.color} /><div><h3>{club.name}</h3><p>{club.country}</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div>{filteredClubs.length === 0 && <div className="empty-state">تیمی با این نام پیدا نشد.</div>}</section>}
+          {tab === 'teams' && <section className="section"><div className="section-heading"><div><span className="section-kicker">CLUB DIRECTORY</span><h2>تیم‌های فوتبال</h2></div><span className="result-count">{filteredClubs.length} تیم</span></div><div className="directory-grid">{filteredClubs.map(club => <article className="directory-card" key={club.short}><Crest label={club.short} color={club.color} src={club.logo} /><div><h3>{club.name}</h3><p>{club.country}</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div>{filteredClubs.length === 0 && <div className="empty-state">تیمی با این نام پیدا نشد.</div>}</section>}
 
           {tab === 'tactics' && <section className="section tactics-layout"><div className="tactics-panel"><div className="section-heading"><div><span className="section-kicker">TACTICAL BOARD</span><h2>ترکیب و تاکتیک</h2></div><select value={formation} onChange={e => setFormation(e.target.value)}><option>4-3-3</option><option>4-4-2</option><option>3-5-2</option><option>4-2-3-1</option></select></div><div className="pitch"><div className="pitch-line halfway" /><div className="center-circle" /><div className="box-area top-box" /><div className="box-area bottom-box" /><div className="goal-area top-goal" /><div className="goal-area bottom-goal" />{(formation === '4-3-3' ? [[50,9],[18,29],[39,25],[61,25],[82,29],[32,51],[50,48],[68,51],[20,78],[50,83],[80,78]] : formation === '4-4-2' ? [[50,9],[18,29],[39,25],[61,25],[82,29],[18,51],[39,51],[61,51],[82,51],[37,79],[63,79]] : formation === '3-5-2' ? [[50,9],[27,29],[50,26],[73,29],[12,52],[31,51],[50,48],[69,51],[88,52],[38,79],[62,79]] : [[50,9],[18,29],[39,25],[61,25],[82,29],[38,45],[62,45],[20,72],[40,68],[60,68],[80,72]]).map(([x,y],i) => <div className="player-dot" style={{left:x+'%',top:y+'%'}} key={i}><Shirt size={15} fill="currentColor" /><span>{i+1}</span></div>)}</div><div className="pitch-caption"><span><i /> ۱۱ بازیکن</span><span>چیدمان {formation}</span></div></div><aside className="tactics-info"><div className="info-icon"><Swords size={23} /></div><h3>زمین بازی توست</h3><p>سیستم موردنظرت را انتخاب کن و چینش بازیکنان را روی زمین ببین.</p><div className="formation-summary"><span>سیستم انتخاب‌شده</span><b>{formation}</b></div><div className="formation-summary"><span>تعداد بازیکنان</span><b>۱۱ نفر</b></div></aside></section>}
 
