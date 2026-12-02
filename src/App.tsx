@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import {
   Activity, ArrowLeft, Bell, CalendarDays, ChevronLeft, ChevronRight,
   CircleDot, Clock3, Crown, Flame, Goal, Home, Menu, Moon, Search,
@@ -31,7 +31,7 @@ const clubs = [
 ]
 
 function Crest({ label, color, small = false }: { label: string; color: string; small?: boolean }) {
-  return <div className={small ? 'crest crest-small' : 'crest'} style={{ '--crest': color } as React.CSSProperties}>{label}</div>
+  return <div className={small ? 'crest crest-small' : 'crest'} style={{ '--crest': color } as CSSProperties}>{label}</div>
 }
 
 function App() {
@@ -99,12 +99,12 @@ function App() {
               <p className="demo-note">اطلاعات مسابقات در این نسخه نمایشی است و هنوز به سرویس نتایج زنده متصل نشده است.</p>
             </section>
             <section className="section lower-grid">
-              <div className="panel"><div className="section-heading compact"><div><span className="section-kicker">TOP COMPETITIONS</span><h2>رقابت‌های محبوب</h2></div><button className="icon-btn" onClick={() => setTab('leagues')}><ArrowLeft size={17} /></button></div><div className="league-list">{leagues.slice(0,4).map(league => <button className="league-row" key={league.name} onClick={() => setTab('leagues')}><div className="league-mark" style={{ '--league': league.color } as React.CSSProperties}>{league.mark}</div><div><b>{league.name}</b><span>{league.country} · {league.teams} تیم</span></div><ChevronLeft size={17} /></button>)}</div></div>
+              <div className="panel"><div className="section-heading compact"><div><span className="section-kicker">TOP COMPETITIONS</span><h2>رقابت‌های محبوب</h2></div><button className="icon-btn" onClick={() => setTab('leagues')}><ArrowLeft size={17} /></button></div><div className="league-list">{leagues.slice(0,4).map(league => <button className="league-row" key={league.name} onClick={() => setTab('leagues')}><div className="league-mark" style={{ '--league': league.color } as CSSProperties}>{league.mark}</div><div><b>{league.name}</b><span>{league.country} · {league.teams} تیم</span></div><ChevronLeft size={17} /></button>)}</div></div>
               <div className="feature-panel"><div className="feature-orbit"><Trophy size={36} /></div><span className="section-kicker">YOUR GAME, YOUR PASSION</span><h2>هر مسابقه<br/>یک داستان تازه.</h2><p>دنیای فوتبال را با جزئیات بیشتری کشف کن؛ از ترکیب تیم‌ها تا آمار مسابقات.</p><button className="primary-btn" onClick={() => setTab('tactics')}>کشف تاکتیک‌ها <ArrowLeft size={16} /></button></div>
             </section>
           </>}
 
-          {tab === 'leagues' && <section className="section"><div className="section-heading"><div><span className="section-kicker">COMPETITIONS</span><h2>لیگ‌ها و رقابت‌ها</h2></div></div><div className="directory-grid">{leagues.map(league => <article className="directory-card" key={league.name}><div className="league-mark large" style={{ '--league': league.color } as React.CSSProperties}>{league.mark}</div><div><h3>{league.name}</h3><p>{league.country} · {league.teams} تیم</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div><p className="demo-note">فهرست لیگ‌ها در نسخه اولیه نمایشی است.</p></section>}
+          {tab === 'leagues' && <section className="section"><div className="section-heading"><div><span className="section-kicker">COMPETITIONS</span><h2>لیگ‌ها و رقابت‌ها</h2></div></div><div className="directory-grid">{leagues.map(league => <article className="directory-card" key={league.name}><div className="league-mark large" style={{ '--league': league.color } as CSSProperties}>{league.mark}</div><div><h3>{league.name}</h3><p>{league.country} · {league.teams} تیم</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div><p className="demo-note">فهرست لیگ‌ها در نسخه اولیه نمایشی است.</p></section>}
 
           {tab === 'teams' && <section className="section"><div className="section-heading"><div><span className="section-kicker">CLUB DIRECTORY</span><h2>تیم‌های فوتبال</h2></div><span className="result-count">{filteredClubs.length} تیم</span></div><div className="directory-grid">{filteredClubs.map(club => <article className="directory-card" key={club.short}><Crest label={club.short} color={club.color} /><div><h3>{club.name}</h3><p>{club.country}</p></div><button className="icon-btn"><ChevronLeft /></button></article>)}</div>{filteredClubs.length === 0 && <div className="empty-state">تیمی با این نام پیدا نشد.</div>}</section>}
 
