@@ -1,0 +1,20 @@
+{
+  "name": "Football - مرکز فوتبال",
+  "short_name": "Football",
+  "lang": "fa",
+  "dir": "rtl",
+  "description": "نتایج، لیگ‌ها، تیم‌ها و تاکتیک‌های فوتبال",
+  "start_url": "/Appmaker/",
+  "scope": "/Appmaker/",
+  "display": "standalone",
+  "background_color": "#0b1210",
+  "theme_color": "#0b1210",
+  "icons": [
+    {
+      "src": "/Appmaker/football.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
