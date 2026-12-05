@@ -1,6 +1,8 @@
 const $=s=>document.querySelector(s);
 const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 const KEY='mindkeep-v1';
+// Set this to the deployed HTTPS address of the adult-managed backend Worker.
+const AI_ENDPOINT='https://YOUR-WORKER.workers.dev/api/ai';
 let data=JSON.parse(localStorage.getItem(KEY)||'{"notes":[],"streak":0,"lastDay":""}');
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(data));render()};
 const today=()=>new Date().toISOString().slice(0,10);
@@ -16,6 +18,25 @@ $('#learnForm').onsubmit=e=>{
  data.notes.unshift({id:Date.now(),title,note:$('#note').value.trim(),question:$('#question').value.trim(),answer:$('#answer').value.trim(),created:now,review:0,due:addDays(now,1),mastered:false});
  e.target.reset();save();show('review');
 };
+async function runAI(action){
+ const topic=$('#topic').value.trim();
+ const text=$('#note').value.trim();
+ const status=$('#aiStatus');
+ if(AI_ENDPOINT.includes('YOUR-WORKER')){status.textContent='اتصال سرور هنوز تنظیم نشده است. بزرگسال مسئول باید سرور را راه‌اندازی و نشانی آن را در برنامه قرار دهد.';return}
+ if(!text){status.textContent='اول متن درس را در کادر خلاصه وارد کن.';return}
+ const buttons=[$('#aiSummarize'),$('#aiFlashcard')];buttons.forEach(b=>b.disabled=true);
+ status.textContent='در حال دریافت پاسخ...';
+ try{
+  const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,topic,text})});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'ارتباط با سرور برقرار نشد.');
+  if(action==='summarize'){$('#note').value=result.text||'';status.textContent='خلاصه آماده شد؛ می‌توانی آن را ویرایش کنی.'}
+  else{$('#question').value=result.question||'';$('#answer').value=result.answer||'';status.textContent='سؤال و پاسخ آماده شد؛ قبل از ذخیره آن‌ها را بررسی کن.'}
+ }catch(error){status.textContent=error.message||'خطا در اتصال. بعداً دوباره تلاش کن.'}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('#aiSummarize').onclick=()=>runAI('summarize');
+$('#aiFlashcard').onclick=()=>runAI('flashcard');
 function dueNotes(){return data.notes.filter(n=>!n.mastered&&n.due<=today())}
 function render(){
  const due=dueNotes();
