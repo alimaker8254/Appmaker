@@ -1,8 +1,6 @@
 const $=s=>document.querySelector(s);
 const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
 const KEY='mindkeep-v1';
-// Set this to the deployed HTTPS address of the adult-managed backend Worker.
-const AI_ENDPOINT='https://YOUR-WORKER.workers.dev/api/ai';
 let data=JSON.parse(localStorage.getItem(KEY)||'{"notes":[],"streak":0,"lastDay":""}');
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(data));render()};
 const today=()=>new Date().toISOString().slice(0,10);
@@ -18,25 +16,14 @@ $('#learnForm').onsubmit=e=>{
  data.notes.unshift({id:Date.now(),title,note:$('#note').value.trim(),question:$('#question').value.trim(),answer:$('#answer').value.trim(),created:now,review:0,due:addDays(now,1),mastered:false});
  e.target.reset();save();show('review');
 };
-async function runAI(action){
- const topic=$('#topic').value.trim();
- const text=$('#note').value.trim();
+// Deliberately no network fallback: local inference will be connected through a
+// narrow Android bridge after the native llama.cpp engine is integrated.
+function runAI(){
  const status=$('#aiStatus');
- if(AI_ENDPOINT.includes('YOUR-WORKER')){status.textContent='اتصال سرور هنوز تنظیم نشده است. بزرگسال مسئول باید سرور را راه‌اندازی و نشانی آن را در برنامه قرار دهد.';return}
- if(!text){status.textContent='اول متن درس را در کادر خلاصه وارد کن.';return}
- const buttons=[$('#aiSummarize'),$('#aiFlashcard')];buttons.forEach(b=>b.disabled=true);
- status.textContent='در حال دریافت پاسخ...';
- try{
-  const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,topic,text})});
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'ارتباط با سرور برقرار نشد.');
-  if(action==='summarize'){$('#note').value=result.text||'';status.textContent='خلاصه آماده شد؛ می‌توانی آن را ویرایش کنی.'}
-  else{$('#question').value=result.question||'';$('#answer').value=result.answer||'';status.textContent='سؤال و پاسخ آماده شد؛ قبل از ذخیره آن‌ها را بررسی کن.'}
- }catch(error){status.textContent=error.message||'خطا در اتصال. بعداً دوباره تلاش کن.'}
- finally{buttons.forEach(b=>b.disabled=false)}
+ status.textContent='هوش مصنوعی محلی هنوز در حال آماده‌سازی است؛ فعلاً هیچ متنی به اینترنت یا سرور ارسال نمی‌شود.';
 }
-$('#aiSummarize').onclick=()=>runAI('summarize');
-$('#aiFlashcard').onclick=()=>runAI('flashcard');
+$('#aiSummarize').onclick=runAI;
+$('#aiFlashcard').onclick=runAI;
 function dueNotes(){return data.notes.filter(n=>!n.mastered&&n.due<=today())}
 function render(){
  const due=dueNotes();
@@ -64,12 +51,7 @@ let qi=0;
 function renderQuiz(){
  const q=questions[qi%questions.length];
  $('#quizArea').innerHTML=`<article class="quiz-card"><span class="eyebrow">پرسش ${fa(qi+1)} · دانش عمومی</span><h3>${q.q}</h3><div class="answers">${q.a.map((a,i)=>`<button class="answer" data-answer="${i}">${fa(i+1)}. ${a}</button>`).join('')}</div><div id="quizFeedback"></div><div class="controls"><button id="nextQ">سؤال بعدی ←</button></div></article>`;
- document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('[data-answer]').forEach(x=>x.disabled=true);
-  const ok=Number(b.dataset.answer)===q.c;
-  $('#quizFeedback').innerHTML=`<div class="feedback">${ok?'آفرین! پاسخ درست بود.':'پاسخ درست: '+q.a[q.c]}<br>${q.e}</div>`;
-  b.style.borderColor=ok?'#9ce6c2':'#ff9b9b';
- });
+ document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{const ok=Number(b.dataset.answer)===q.c;$('#quizFeedback').innerHTML=`<p class="feedback">${ok?'آفرین! پاسخ درست است.':'این بار پاسخ درست نبود.'} ${q.e}</p>`;document.querySelectorAll('[data-answer]').forEach(x=>x.disabled=true)});
  $('#nextQ').onclick=()=>{qi++;renderQuiz()};
 }
 render();
