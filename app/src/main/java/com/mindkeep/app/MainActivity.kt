@@ -12,6 +12,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(10, 15, 29)
         window.navigationBarColor = android.graphics.Color.rgb(10, 15, 29)
+
         val webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true

@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.mindkeep.app"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.mindkeep.app"
         minSdk = 23
