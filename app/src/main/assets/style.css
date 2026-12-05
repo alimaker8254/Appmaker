@@ -20,3 +20,39 @@ form{background:var(--panel);border:1px solid var(--line);border-radius:17px;pad
 .progress-track{height:5px;border-radius:8px;background:#1a2537;overflow:hidden;margin-top:10px}
 .progress-track div{height:100%;width:0;background:var(--mint);transition:width .2s}
 button:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* Full-screen scenic background */
+html, body { min-height:100%; }
+body {
+  background: #171326;
+  isolation: isolate;
+}
+body::before {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-2;
+  background-image:url("background.webp");
+  background-position:center center;
+  background-repeat:no-repeat;
+  background-size:cover;
+}
+body::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(180deg,rgba(24,16,43,.34),rgba(22,15,37,.58) 48%,rgba(15,13,31,.78));
+  pointer-events:none;
+}
+header, nav { background:rgba(22,17,39,.62); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+.welcome { background:linear-gradient(135deg,rgba(34,24,52,.34),rgba(44,27,59,.18)); }
+.stats div, .action-card, .schedule, form, .ai-panel, .note-card, .review-card, .quiz-card, .empty {
+  background:rgba(25,21,43,.72);
+  border-color:rgba(255,255,255,.16);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+input, textarea { background:rgba(14,13,29,.72); }
+footer { background:rgba(20,16,34,.5); }
