@@ -16,14 +16,60 @@ $('#learnForm').onsubmit=e=>{
  data.notes.unshift({id:Date.now(),title,note:$('#note').value.trim(),question:$('#question').value.trim(),answer:$('#answer').value.trim(),created:now,review:0,due:addDays(now,1),mastered:false});
  e.target.reset();save();show('review');
 };
-// Deliberately no network fallback: local inference will be connected through a
-// narrow Android bridge after the native llama.cpp engine is integrated.
-function runAI(){
- const status=$('#aiStatus');
- status.textContent='هوش مصنوعی محلی هنوز در حال آماده‌سازی است؛ فعلاً هیچ متنی به اینترنت یا سرور ارسال نمی‌شود.';
+
+function runAI(action){
+ const topic=$('#topic').value.trim();
+ const text=$('#note').value.trim();
+ if(!text){$('#aiStatus').textContent='اول متن درس را در کادر خلاصه وارد کن.';return}
+ if(typeof MindKeepAI==='undefined'){ $('#aiStatus').textContent='این قابلیت فقط در نسخه اندروید اجرا می‌شود.';return }
+ if(!MindKeepAI.hasModel()){ $('#aiStatus').textContent='ابتدا مدل را دانلود و سپس بارگذاری کن.';return }
+ $('#aiSummarize').disabled=true;$('#aiFlashcard').disabled=true;
+ $('#aiStatus').textContent='در حال آماده‌سازی…';
+ MindKeepAI.generate(action,topic,text);
 }
-$('#aiSummarize').onclick=runAI;
-$('#aiFlashcard').onclick=runAI;
+$('#aiSummarize').onclick=()=>runAI('summarize');
+$('#aiFlashcard').onclick=()=>runAI('flashcard');
+$('#modelDownload').onclick=()=>{
+ if(typeof MindKeepAI==='undefined'){ $('#modelStatus').textContent='دانلود مدل فقط در نسخه اندروید ممکن است.';return }
+ $('#modelDownload').disabled=true;MindKeepAI.downloadModel();
+};
+$('#modelLoad').onclick=()=>{
+ if(typeof MindKeepAI==='undefined'){ $('#modelStatus').textContent='بارگذاری مدل فقط در نسخه اندروید ممکن است.';return }
+ $('#modelLoad').disabled=true;MindKeepAI.loadModel();
+};
+$('#modelDelete').onclick=()=>{
+ if(typeof MindKeepAI==='undefined')return;
+ if(confirm('فایل مدل از حافظه برنامه حذف شود؟'))MindKeepAI.deleteModel();
+};
+window.onModelStatus=message=>{
+ $('#modelStatus').textContent=message;
+ $('#modelDownload').disabled=false;$('#modelLoad').disabled=false;
+};
+window.onModelProgress=percent=>{$('#modelProgress').style.width=Math.max(0,Math.min(100,Number(percent)))+'%'};
+window.onModelReady=()=>{$('#aiStatus').textContent='مدل آماده است؛ متن‌ها به اینترنت ارسال نمی‌شوند.'};
+window.onAiStatus=message=>{$('#aiStatus').textContent=message};
+window.onAiError=message=>{
+ $('#aiStatus').textContent=message;
+ $('#aiSummarize').disabled=false;$('#aiFlashcard').disabled=false;
+};
+window.onAiResult=(action,result)=>{
+ $('#aiSummarize').disabled=false;$('#aiFlashcard').disabled=false;
+ if(action==='summarize'){
+  $('#note').value=result.trim();
+  $('#aiStatus').textContent='خلاصه آماده شد؛ متن را بررسی کن و سپس ذخیره کن.';
+ }else{
+  try{
+   const cleaned=result.replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+   const parsed=JSON.parse(cleaned);
+   $('#question').value=parsed.question||'';
+   $('#answer').value=parsed.answer||'';
+   $('#aiStatus').textContent='فلش‌کارت آماده شد؛ قبل از ذخیره آن را بررسی کن.';
+  }catch(e){
+   $('#aiStatus').textContent='پاسخ مدل قالب JSON نداشت. دوباره تلاش کن یا متن سؤال و پاسخ را دستی ویرایش کن.';
+   $('#answer').value=result.trim();
+  }
+ }
+};
 function dueNotes(){return data.notes.filter(n=>!n.mastered&&n.due<=today())}
 function render(){
  const due=dueNotes();
