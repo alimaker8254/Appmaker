@@ -46,6 +46,16 @@
     <label>پاسخ کوتاه<textarea id="answer" rows="3" maxlength="500" placeholder="پاسخ رو بنویس تا در مرور ازت بپرسم"></textarea></label>
     <button class="primary" type="submit">ذخیره یادگیری + برنامه مرور</button>
   </form>
+  <div class="ai-panel">
+    <span class="eyebrow">دستیار هوشمند</span>
+    <h3>کمک از روی متن درس</h3>
+    <p class="hint">متن درس را در کادر خلاصه وارد کن؛ هوش مصنوعی می‌تواند آن را خلاصه کند یا یک سؤال و پاسخ بسازد.</p>
+    <div class="controls">
+      <button type="button" id="aiSummarize">خلاصه‌سازی با AI</button>
+      <button type="button" id="aiFlashcard">ساخت سؤال و پاسخ</button>
+    </div>
+    <p id="aiStatus" class="hint" role="status">برای استفاده، اتصال سرور باید توسط بزرگسال مسئول تنظیم شود.</p>
+  </div>
   <div class="section-title spaced"><div><span class="eyebrow">آرشیو تو</span><h2>یادگیری‌های اخیر</h2></div></div>
   <div id="notesList"></div>
 </section>
@@ -58,7 +68,7 @@
   <div id="quizArea"></div>
 </section>
 </main>
-<footer>نسخه ۱.۰ · مطالب روی همین دستگاه ذخیره می‌شوند.</footer>
+<footer>نسخه ۱.۱ · مطالب روی همین دستگاه ذخیره می‌شوند.</footer>
 <script src="app.js"></script>
 </body>
 </html>
