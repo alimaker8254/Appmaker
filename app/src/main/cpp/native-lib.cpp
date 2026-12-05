@@ -36,7 +36,7 @@ Java_com_mindkeep_app_MainActivity_nativeLoadModel(JNIEnv *env, jobject, jstring
 
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = 2048;
-    cp.n_batch = 256;
+    cp.n_batch = 1024;
     cp.n_ubatch = 128;
     cp.n_threads = 4;
     cp.n_threads_batch = 4;
@@ -60,7 +60,7 @@ Java_com_mindkeep_app_MainActivity_nativeGenerate(JNIEnv *env, jobject, jstring 
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     const int32_t needed = -llama_tokenize(vocab, prompt.c_str(), (int32_t)prompt.size(), nullptr, 0, true, true);
-    if (needed <= 0 || needed > 1700) return env->NewStringUTF("متن ورودی بیش از حد طولانی است؛ لطفاً کوتاه‌ترش کن.");
+    if (needed <= 0 || needed > 900) return env->NewStringUTF("متن ورودی بیش از حد طولانی است؛ لطفاً کوتاه‌ترش کن.");
     std::vector<llama_token> tokens((size_t)needed);
     const int32_t tokenCount = llama_tokenize(vocab, prompt.c_str(), (int32_t)prompt.size(), tokens.data(), needed, true, true);
     if (tokenCount < 1) return env->NewStringUTF("تبدیل متن به ورودی مدل ناموفق بود.");
