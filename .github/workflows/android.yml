@@ -3,6 +3,8 @@ name: Build MindKeep Android APK
 on:
   push:
     branches: [main, local-ai-foundation]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
