@@ -49,12 +49,19 @@
   <div class="ai-panel">
     <span class="eyebrow">دستیار هوشمند محلی</span>
     <h3>کمک از روی متن درس</h3>
-    <p class="hint">پس از نصب موتور هوش مصنوعی روی گوشی، می‌توانی خلاصه و فلش‌کارت را بدون ارسال متن به اینترنت بسازی.</p>
+    <p class="hint">مدل را یک‌بار دانلود کن؛ بعد از آن خلاصه‌سازی و ساخت فلش‌کارت روی گوشی و بدون اینترنت انجام می‌شود.</p>
+    <div class="model-actions">
+      <button type="button" id="modelDownload">دانلود مدل (حدود ۱٫۱۲ گیگابایت)</button>
+      <button type="button" id="modelLoad">بارگذاری مدل</button>
+      <button type="button" id="modelDelete" class="danger">حذف فایل مدل</button>
+    </div>
+    <p id="modelStatus" class="hint" role="status">برای دانلود مدل به اینترنت و حدود ۱٫۵ گیگابایت فضای خالی نیاز است.</p>
+    <div class="progress-track"><div id="modelProgress"></div></div>
     <div class="controls">
       <button type="button" id="aiSummarize">خلاصه‌سازی با AI</button>
       <button type="button" id="aiFlashcard">ساخت سؤال و پاسخ</button>
     </div>
-    <p id="aiStatus" class="hint" role="status">موتور هوش مصنوعی محلی هنوز در حال آماده‌سازی است؛ هیچ متنی ارسال نمی‌شود.</p>
+    <p id="aiStatus" class="hint" role="status">پس از بارگذاری مدل، متن درس فقط روی همین گوشی پردازش می‌شود.</p>
   </div>
   <div class="section-title spaced"><div><span class="eyebrow">آرشیو تو</span><h2>یادگیری‌های اخیر</h2></div></div>
   <div id="notesList"></div>
@@ -68,7 +75,7 @@
   <div id="quizArea"></div>
 </section>
 </main>
-<footer>نسخه ۱.۱ · مطالب روی همین دستگاه ذخیره می‌شوند.</footer>
+<footer>نسخه ۱.۲ · یادداشت‌ها و مدل روی همین دستگاه ذخیره می‌شوند.</footer>
 <script src="app.js"></script>
 </body>
 </html>
