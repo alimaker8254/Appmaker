@@ -11,3 +11,12 @@ main{max-width:680px;margin:auto}.page{display:none;padding:22px 18px 34px}.page
 form{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px}label{display:block;color:#dce4f2;font-size:12px;margin-bottom:14px}input,textarea{width:100%;margin-top:8px;background:#0d1525;border:1px solid var(--line);border-radius:11px;padding:13px;color:var(--text);font:inherit;outline:none;resize:vertical}input:focus,textarea:focus{border-color:var(--mint)}.primary{width:100%;background:var(--mint);color:#10251c;padding:14px;border-radius:12px;font-weight:bold}
 .note-card,.review-card,.quiz-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}.note-card h3{margin:0 0 8px;font-size:14px}.note-card p,.review-card p{color:var(--muted);font-size:12px;line-height:1.9;white-space:pre-wrap}.meta{font-size:10px;color:var(--mint)}.review-card h3,.quiz-card h3{font-size:16px;line-height:1.8}
 .answers{display:grid;gap:8px;margin-top:14px}.answer{padding:13px;text-align:right;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px}.controls{display:flex;gap:8px;margin-top:14px}.controls button{flex:1;padding:12px;border-radius:11px;background:var(--panel2);color:var(--text)}.controls .known{background:var(--mint);color:#10251c}.empty{text-align:center;padding:30px 16px;color:var(--muted);background:var(--panel);border-radius:16px;line-height:2}.feedback{padding:12px;border-radius:10px;margin-top:10px;background:#233b36;color:var(--mint);line-height:1.8}.hint{margin-top:14px}footer{text-align:center;color:#68758b;font-size:10px;padding:20px;border-top:1px solid var(--line)}
+
+.ai-panel{margin-top:20px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.ai-panel h3{margin:8px 0;font-size:15px}
+.model-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.model-actions button{padding:12px;border-radius:10px;background:var(--panel2);color:var(--text);font-size:11px}
+.model-actions .danger{grid-column:1/-1;color:#ff9b9b}
+.progress-track{height:5px;border-radius:8px;background:#1a2537;overflow:hidden;margin-top:10px}
+.progress-track div{height:100%;width:0;background:var(--mint);transition:width .2s}
+button:disabled{opacity:.5;cursor:not-allowed}
