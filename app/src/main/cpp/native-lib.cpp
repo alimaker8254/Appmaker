@@ -60,7 +60,7 @@ Java_com_mindkeep_app_MainActivity_nativeGenerate(JNIEnv *env, jobject, jstring 
 
     const llama_vocab *vocab = llama_model_get_vocab(g_model);
     const int32_t needed = -llama_tokenize(vocab, prompt.c_str(), (int32_t)prompt.size(), nullptr, 0, true, true);
-    if (needed <= 0 || needed > 1800) return env->NewStringUTF("متن ورودی بیش از حد طولانی است؛ لطفاً کوتاه‌ترش کن.");
+    if (needed <= 0 || needed > 1700) return env->NewStringUTF("متن ورودی بیش از حد طولانی است؛ لطفاً کوتاه‌ترش کن.");
     std::vector<llama_token> tokens((size_t)needed);
     const int32_t tokenCount = llama_tokenize(vocab, prompt.c_str(), (int32_t)prompt.size(), tokens.data(), needed, true, true);
     if (tokenCount < 1) return env->NewStringUTF("تبدیل متن به ورودی مدل ناموفق بود.");
@@ -89,7 +89,7 @@ Java_com_mindkeep_app_MainActivity_nativeGenerate(JNIEnv *env, jobject, jstring 
     llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
     std::string output;
-    const int limit = std::max(1, std::min((int)maxTokens, 256));
+    const int limit = std::max(1, std::min((int)maxTokens, 220));
     int32_t position = tokenCount;
     for (int i = 0; i < limit; ++i) {
         llama_token id = llama_sampler_sample(sampler, g_context, -1);
