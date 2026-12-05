@@ -1,0 +1,173 @@
+name: Build Matchday Eleven Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: matchday-eleven-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: unityci/editor:ubuntu-6000.0.58f1-android-3
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    env:
+      UNITY_VERSION: "6000.0.58f1"
+      UNITY_EDITOR: /opt/unity/Editor/Unity
+      PITCH_ENFORCE_SIZE: "1"
+      PITCH_TEXTURE_SIZE: "4096"
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+
+    steps:
+      - name: Checkout Appmaker
+        uses: actions/checkout@v4
+
+      - name: Checkout Matchday Eleven Unity source
+        uses: actions/checkout@v4
+        with:
+          repository: mdmuntakim/pitch-unity
+          ref: main
+          path: pitch-unity
+
+      - name: Set up .NET for engine tests
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Cache Unity import data
+        uses: actions/cache@v4
+        with:
+          path: pitch-unity/Library
+          key: matchday-unity-library-${{ env.UNITY_VERSION }}-${{ hashFiles('pitch-unity/Packages/manifest.json', 'pitch-unity/ProjectSettings/**') }}
+          restore-keys: |
+            matchday-unity-library-${{ env.UNITY_VERSION }}-
+
+      - name: Cache generated textures
+        uses: actions/cache@v4
+        with:
+          path: pitch-unity/Assets/Resources/Generated
+          key: matchday-unity-textures-${{ hashFiles('pitch-unity/tools/asset_generator.py') }}-${{ env.PITCH_TEXTURE_SIZE }}
+          restore-keys: |
+            matchday-unity-textures-
+
+      - name: Verify Unity Android build environment
+        run: |
+          test -x "$UNITY_EDITOR" || {
+            echo "::error::Unity Editor is missing from the GameCI image."
+            exit 1
+          }
+          if ldd "$UNITY_EDITOR" | grep -q "not found"; then
+            echo "::error::Unity has missing shared libraries."
+            ldd "$UNITY_EDITOR" | grep "not found" || true
+            exit 1
+          fi
+          DATA_DIR="$(dirname "$UNITY_EDITOR")/Data"
+          test -d "$DATA_DIR/PlaybackEngines/AndroidPlayer" || {
+            echo "::error::Unity Android Build Support is missing."
+            exit 1
+          }
+          "$UNITY_EDITOR" -version
+          if ! command -v xvfb-run >/dev/null; then
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0
+          fi
+          xvfb-run --help >/dev/null
+
+      - name: Check Unity license secrets
+        working-directory: pitch-unity
+        run: |
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            echo "Using UNITY_LICENSE."
+          elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ] && [ -n "${UNITY_SERIAL:-}" ]; then
+            echo "Using serial-activated Unity account credentials."
+          else
+            echo "::error::Add a Unity license as repository secret UNITY_LICENSE, or add UNITY_EMAIL, UNITY_PASSWORD and UNITY_SERIAL. The APK cannot be built without a valid Unity Android/headless entitlement."
+            exit 1
+          fi
+
+      - name: Activate Unity license
+        working-directory: pitch-unity
+        run: |
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            if printf '%s' "$UNITY_LICENSE" | head -c 5 | grep -qF '<?xml'; then
+              printf '%s\n' "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+            else
+              printf '%s' "$UNITY_LICENSE" | base64 -d > /tmp/Unity_lic.ulf
+            fi
+            grep -q '<UnityLicense' /tmp/Unity_lic.ulf || {
+              echo "::error::UNITY_LICENSE is not a valid Unity .ulf file (raw XML or base64 XML)."
+              exit 1
+            }
+            for dir in "$HOME/.local/share/unity3/Unity_licenses" "$HOME/.local/share/unity3d/Unity"; do
+              mkdir -p "$dir"
+              cp /tmp/Unity_lic.ulf "$dir/Unity_licenses.ulf"
+              cp /tmp/Unity_lic.ulf "$dir/Unity_lic.ulf"
+              chmod 600 "$dir"/*.ulf
+            done
+          else
+            args=(-batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -serial "$UNITY_SERIAL")
+            if ! timeout --signal=INT 10m "$UNITY_EDITOR" "${args[@]}" -logFile /tmp/unity-activate.log; then
+              tail -80 /tmp/unity-activate.log || true
+              echo "::error::Unity license activation failed or timed out."
+              exit 1
+            fi
+            if grep -qiE "No valid Unity Editor license|License is not active|Failed to activate|Unable to activate" /tmp/unity-activate.log; then
+              tail -80 /tmp/unity-activate.log || true
+              echo "::error::Unity did not activate a valid license."
+              exit 1
+            fi
+          fi
+
+      - name: Build, test and export APK
+        working-directory: pitch-unity
+        run: |
+          mkdir -p Build/logs
+          timeout --signal=INT 75m bash build/export.sh
+
+      - name: Verify Android APK
+        working-directory: pitch-unity
+        run: |
+          APK=Build/MatchdayEleven-arm64.apk
+          test -f "$APK" || { echo "::error::$APK was not produced"; exit 1; }
+          cat Build/build-facts.txt
+          grep -q '^only_arm64: True' Build/build-facts.txt
+          grep -q '^size_in_200_300_mb: True' Build/build-facts.txt
+          (cd Build && sha256sum MatchdayEleven-arm64.apk > SHA256SUMS.txt)
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MatchdayEleven-arm64-apk
+          path: |
+            pitch-unity/Build/MatchdayEleven-arm64.apk
+            pitch-unity/Build/build-facts.txt
+            pitch-unity/Build/SHA256SUMS.txt
+            pitch-unity/Build/report.json
+            pitch-unity/Build/stage-timings.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Unity diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MatchdayEleven-build-logs
+          path: |
+            pitch-unity/Build/logs/**
+            pitch-unity/Build/unity-failure.txt
+          if-no-files-found: warn
+          retention-days: 7
