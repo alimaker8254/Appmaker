@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val worker = Executors.newSingleThreadExecutor()
     private val modelFile: File by lazy { File(File(filesDir, "models"), MODEL_NAME) }
+    @Volatile private var modelLoaded = false
     private external fun nativeLoadModel(path: String): Boolean
     private external fun nativeGenerate(prompt: String, maxTokens: Int): String
     private external fun nativeUnloadModel()
@@ -47,6 +48,7 @@ class MainActivity : Activity() {
     }
     private inner class LocalAiBridge {
         @JavascriptInterface fun hasModel(): Boolean = modelFile.isFile && modelFile.length() > 100_000_000L
+        @JavascriptInterface fun isModelLoaded(): Boolean = modelLoaded
         @JavascriptInterface fun downloadModel() {
             worker.execute {
                 var connection: HttpURLConnection? = null
@@ -73,13 +75,13 @@ class MainActivity : Activity() {
                 } catch(e:Exception){part.delete();js("window.onModelStatus",e.message?:"خطا در دانلود مدل.")} finally {connection?.disconnect()}
             }
         }
-        @JavascriptInterface fun loadModel(){worker.execute{try{if(!hasModel())throw IllegalStateException("ابتدا مدل را دانلود کن.");js("window.onModelStatus","در حال بارگذاری مدل؛ ممکن است کمی طول بکشد…");if(!nativeLoadModel(modelFile.absolutePath))throw IllegalStateException("بارگذاری مدل ناموفق بود. فضای آزاد و فایل مدل را بررسی کن.");js("window.onModelStatus","مدل آماده استفاده است.");js("window.onModelReady")}catch(e:Exception){js("window.onModelStatus",e.message?:"خطا در بارگذاری مدل.")}}}
-        @JavascriptInterface fun generate(action:String,topic:String,text:String){worker.execute{try{if(!hasModel())throw IllegalStateException("مدل هنوز دانلود نشده است.")
+        @JavascriptInterface fun loadModel(){worker.execute{try{if(!hasModel())throw IllegalStateException("ابتدا مدل را دانلود کن.");js("window.onModelStatus","در حال بارگذاری مدل؛ ممکن است کمی طول بکشد…");if(!nativeLoadModel(modelFile.absolutePath))throw IllegalStateException("بارگذاری مدل ناموفق بود. فضای آزاد و فایل مدل را بررسی کن.");modelLoaded=true;js("window.onModelStatus","مدل آماده استفاده است.");js("window.onModelReady")}catch(e:Exception){js("window.onModelStatus",e.message?:"خطا در بارگذاری مدل.")}}}
+        @JavascriptInterface fun generate(action:String,topic:String,text:String){worker.execute{try{if(!hasModel())throw IllegalStateException("مدل هنوز دانلود نشده است.");if(!modelLoaded)throw IllegalStateException("مدل دانلود شده اما هنوز بارگذاری نشده است. به صفحه مدل‌ها برو و «بارگذاری مدل» را انتخاب کن.")
             val task=when(action){"summarize"->"متن زیر را به فارسی روان و دقیق در چند نکته خلاصه کن. فقط خلاصه را برگردان.";"flashcard"->"از متن زیر یک سؤال آموزشی و پاسخ کوتاه به فارسی بساز. فقط یک JSON معتبر با کلیدهای question و answer برگردان." ;else->"به پرسش کاربر به فارسی روشن، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، عدم اطمینان را بیان کن. اطلاعات مهم را با قطعیت بی‌پشتوانه بیان نکن."}
             val prompt="<|im_start|>system\nتو دستیار هوشمند مایندکیپ هستی. پاسخ‌ها را به فارسی ساده و دقیق بنویس.<|im_end|>\n<|im_start|>user\n$task\nموضوع: $topic\nمتن یا پرسش: $text<|im_end|>\n<|im_start|>assistant\n"
             js("window.onAiStatus","در حال تولید پاسخ روی گوشی…");val result=nativeGenerate(prompt,220);if(result.isBlank())throw IllegalStateException("مدل پاسخی تولید نکرد؛ دوباره تلاش کن.");js("window.onAiResult",action,result)
         }catch(e:Exception){js("window.onAiError",e.message?:"خطای اجرای مدل.")}}}
-        @JavascriptInterface fun deleteModel(){worker.execute{nativeUnloadModel();val deleted=!modelFile.exists()||modelFile.delete();js("window.onModelStatus",if(deleted)"فایل مدل حذف شد." else "حذف فایل مدل ناموفق بود.")}}
+        @JavascriptInterface fun deleteModel(){worker.execute{nativeUnloadModel();modelLoaded=false;val deleted=!modelFile.exists()||modelFile.delete();js("window.onModelStatus",if(deleted)"فایل مدل حذف شد." else "حذف فایل مدل ناموفق بود.")}}
     }
     override fun onDestroy(){worker.execute{nativeUnloadModel()};worker.shutdown();if(::webView.isInitialized){webView.removeJavascriptInterface("MindKeepAI");webView.destroy()};super.onDestroy()}
 }
