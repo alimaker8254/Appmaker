@@ -41,6 +41,7 @@ jobs:
           cp android-template/app/src/main/java/com/learnlog/app/*.java android/app/src/main/java/com/learnlog/app/
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
+          import pathlib
           p='android/app/src/main/AndroidManifest.xml'
           tree=ET.parse(p); root=tree.getroot()
           ns='{http://schemas.android.com/apk/res/android}'
@@ -57,6 +58,12 @@ jobs:
                       filt=ET.SubElement(r,'intent-filter')
                       ET.SubElement(filt,'action',{ns+'name':action})
           tree.write(p,encoding='utf-8',xml_declaration=True)
+          gradle=pathlib.Path('android/app/build.gradle')
+          if gradle.exists():
+              txt=gradle.read_text()
+              if 'androidx.core:core:' not in txt:
+                  txt=txt.replace('dependencies {','dependencies {\\n    implementation "androidx.core:core:1.13.1"',1)
+                  gradle.write_text(txt)
           PY
       - name: Sync Android project
         run: npx cap sync android
