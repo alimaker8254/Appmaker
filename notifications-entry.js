@@ -34,7 +34,7 @@ async function requestPermission() {
   return p.display === 'granted';
 }
 
-async function schedule({ events = [], notes = [] } = {}) {
+async function schedule({ events = [], notes = [], learningStartAt = null } = {}) {
   const p = await LocalNotifications.checkPermissions();
   if (p.display !== 'granted') return false;
   await ensureChannel();
@@ -64,13 +64,16 @@ async function schedule({ events = [], notes = [] } = {}) {
     });
   }
 
-  if (notes.length) {
+  if (notes.length && learningStartAt) {
     const ordered = [...notes].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-    for (let i = 0; i < LEARNING_LIMIT; i++) {
-      const note = ordered[i % ordered.length];
-      const at = new Date(now + (i + 1) * INTERVAL_MS);
+    const start = new Date(learningStartAt).getTime();
+    const firstIndex = Math.max(0, Math.floor((now - start) / INTERVAL_MS) + 1);
+    for (let offset = 0; offset < LEARNING_LIMIT; offset++) {
+      const cycleIndex = firstIndex + offset;
+      const note = ordered[cycleIndex % ordered.length];
+      const at = new Date(start + cycleIndex * INTERVAL_MS);
       notifications.push({
-        id: LEARNING_ID_BASE + i,
+        id: LEARNING_ID_BASE + (cycleIndex % LEARNING_LIMIT),
         title: 'وقت مرور یادگیری در LearnLog ✦',
         body: note.title || 'یادگیری ذخیره‌شده‌ات را مرور کن',
         channelId: 'learnlog-reminders',
