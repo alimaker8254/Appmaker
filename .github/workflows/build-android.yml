@@ -62,7 +62,7 @@ jobs:
           if gradle.exists():
               txt=gradle.read_text()
               if 'androidx.core:core:' not in txt:
-                  txt=txt.replace('dependencies {','dependencies {\\n    implementation "androidx.core:core:1.13.1"',1)
+                  txt=txt.replace('dependencies {','dependencies {\n    implementation "androidx.core:core:1.13.1"',1)
                   gradle.write_text(txt)
           PY
       - name: Sync Android project
