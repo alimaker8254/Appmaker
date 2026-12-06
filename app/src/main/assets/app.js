@@ -16,7 +16,7 @@ $('#modelLoad').onclick=()=>{if(typeof MindKeepAI==='undefined'){$('#modelStatus
 $('#modelDelete').onclick=()=>{if(typeof MindKeepAI!=='undefined'&&confirm('فایل مدل از حافظه برنامه حذف شود؟'))MindKeepAI.deleteModel()};
 window.onModelStatus=m=>{$('#modelStatus').textContent=m;$('#modelLoad').disabled=false};
 window.onModelFinished=()=>{$('#modelDownload').disabled=false};
-window.onModelProgress=n=>$('#modelProgress').style.width=Math.max(0,Math.min(100,Number(n)))+'%';
+window.onModelProgress=n=>$('#modelProgress').style.width=(Number.isFinite(Number(n))?Math.max(0,Math.min(100,Number(n))):0)+'%';
 window.onModelReady=()=>{$('#modelStatus').textContent='مدل با موفقیت بارگذاری شد و آماده استفاده است.'};
 window.onAiStatus=m=>{$('#aiStatus').textContent=m};
 window.onAiError=m=>{if(chatBusy){addMessage('assistant','در تولید پاسخ خطایی رخ داد: '+m);chatBusy=false;$('#sendButton').disabled=false}else $('#aiStatus').textContent=m};
