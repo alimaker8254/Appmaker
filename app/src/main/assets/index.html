@@ -1,74 +1,67 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0a0f1d">
-<title>مایندکیپ</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#21152f"><title>MindKeep | مایندکیپ</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="brand"><div class="logo">م</div><div><b>مایندکیپ</b><small>یاد بگیر، به خاطر بسپار</small></div></div>
-  <div class="streak">🔥 <span id="streak">۰</span> روز</div>
+<header class="topbar">
+  <div class="brand"><div class="logo">م</div><div><b>مایندکیپ</b><small>دستیار هوشمند آفلاین</small></div></div>
+  <div class="header-actions"><button id="openDirectory" class="icon-button" aria-label="بخش‌های برنامه" title="بخش‌های برنامه">▦</button><button id="openModels" class="icon-button" aria-label="مدیریت مدل‌ها" title="مدیریت مدل‌ها">☷</button></div>
 </header>
 <main>
-<section class="welcome">
-  <span class="eyebrow">مسیر رشد روزانه تو</span>
-  <h1>دانسته‌هات رو<br><em>ماندگار کن.</em></h1>
-  <p>هر روز یک قدم کوچک؛ هر مرور، یک حافظه قوی‌تر.</p>
-  <div class="stats">
-    <div><b id="learnedCount">۰</b><small>یادگیری‌ها</small></div>
-    <div><b id="dueCount">۰</b><small>مرورهای امروز</small></div>
-    <div><b id="masteredCount">۰</b><small>تسلط‌یافته</small></div>
+<section id="homePage" class="screen active">
+  <div class="hero-copy"><span class="eyebrow">فضایی برای پرسیدن و یادگرفتن</span><h1>چه چیزی<br><em>ذهن تو را</em> مشغول کرده؟</h1><p>سؤالت را بنویس؛ دستیار مایندکیپ تلاش می‌کند پاسخ روشن و مفیدی ارائه دهد.</p></div>
+  <div id="chatMessages" class="chat-messages" aria-live="polite">
+    <article class="message assistant"><span class="message-tag">مایندکیپ</span><p>سلام! من دستیار هوشمند مایندکیپ هستم. برای شروع، سؤالت را در کادر پایین بنویس.</p></article>
   </div>
-</section>
-<nav>
-  <button class="tab active" data-tab="home">خانه</button>
-  <button class="tab" data-tab="learn">یادگیری</button>
-  <button class="tab" data-tab="review">مرور</button>
-  <button class="tab" data-tab="quiz">آزمون</button>
-</nav>
-<section id="home" class="page active">
-  <div class="section-title"><div><span class="eyebrow">برنامه امروز</span><h2>از کجا شروع کنیم؟</h2></div><span class="pill">روزانه ۱۰ دقیقه</span></div>
-  <div class="action-card"><div class="action-icon">✍️</div><div><b>یک چیز تازه یاد بگیر</b><p>موضوع امروزت رو ثبت کن تا بعداً مرورش کنیم.</p></div><button class="arrow" data-go="learn">←</button></div>
-  <div class="action-card"><div class="action-icon purple">🧠</div><div><b>حافظه‌ات رو تمرین بده</b><p>با پرسش‌های کوتاه، آموخته‌های قبلی رو به یاد بیار.</p></div><button class="arrow" data-go="review">←</button></div>
-  <div class="section-title spaced"><div><span class="eyebrow">برنامه مرور</span><h2>مرور با فاصله</h2></div></div>
-  <div class="schedule"><span>۱ روز</span><i></i><span>۳ روز</span><i></i><span>۷ روز</span><i></i><span>۱۴ روز</span><i></i><span>۳۰ روز</span></div>
-  <p class="hint">قبل از دیدن پاسخ، سعی کن مطلب رو از حافظه به یاد بیاری.</p>
-</section>
-<section id="learn" class="page">
-  <div class="section-title"><div><span class="eyebrow">دفترچه شخصی</span><h2>امروز چی یاد گرفتی؟</h2></div></div>
-  <form id="learnForm">
-    <label>عنوان موضوع<input id="topic" maxlength="80" placeholder="مثلاً: حافظه بلندمدت" required></label>
-    <label>خلاصه‌ای که یاد گرفتی<textarea id="note" rows="4" maxlength="1000" placeholder="با زبان خودت توضیح بده..."></textarea></label>
-    <label>یک سؤال برای آینده<input id="question" maxlength="160" placeholder="مثلاً: حافظه بلندمدت چطور تقویت می‌شه؟"></label>
-    <label>پاسخ کوتاه<textarea id="answer" rows="3" maxlength="500" placeholder="پاسخ رو بنویس تا در مرور ازت بپرسم"></textarea></label>
-    <button class="primary" type="submit">ذخیره یادگیری + برنامه مرور</button>
+  <form id="chatForm" class="composer">
+    <textarea id="chatInput" rows="1" maxlength="4000" placeholder="سؤالت را اینجا بنویس..." aria-label="متن سؤال"></textarea>
+    <button id="sendButton" type="submit" aria-label="ارسال سؤال">➤</button>
   </form>
-  <div class="ai-panel">
-    <span class="eyebrow">دستیار هوشمند</span>
-    <h3>کمک از روی متن درس</h3>
-    <p class="hint">متن درس را در کادر خلاصه وارد کن؛ هوش مصنوعی می‌تواند آن را خلاصه کند یا یک سؤال و پاسخ بسازد.</p>
-    <div class="controls">
-      <button type="button" id="aiSummarize">خلاصه‌سازی با AI</button>
-      <button type="button" id="aiFlashcard">ساخت سؤال و پاسخ</button>
-    </div>
-    <p id="aiStatus" class="hint" role="status">برای استفاده، اتصال سرور باید توسط بزرگسال مسئول تنظیم شود.</p>
+  <p class="privacy-note">پاسخ‌گویی با مدل دانلودشده روی دستگاه انجام می‌شود؛ برای تولید پاسخ، متن گفتگو به سرویس ابری ارسال نمی‌شود.</p>
+  <div class="quick-links">
+    <button data-open="learnPage">دفترچه یادگیری</button><button data-open="reviewPage">مرورها</button><button data-open="quizPage">آزمون دانش</button>
   </div>
-  <div class="section-title spaced"><div><span class="eyebrow">آرشیو تو</span><h2>یادگیری‌های اخیر</h2></div></div>
-  <div id="notesList"></div>
 </section>
-<section id="review" class="page">
-  <div class="section-title"><div><span class="eyebrow">بازیابی فعال</span><h2>وقت مرور رسیده؟</h2></div></div>
-  <div id="reviewArea"></div>
+<section id="directoryPage" class="screen">
+ <div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">راهنمای بخش‌های برنامه</span><h1>همه بخش‌ها</h1><p>برای ورود به هر قسمت، کارت مربوط به آن را انتخاب کن.</p></div>
+ <div class="directory-grid">
+  <button class="directory-card" data-open="datePage"><span>📅</span><b>تاریخ امروز</b><small>نمایش تاریخ میلادی و شمسی ایران</small></button>
+  <button class="directory-card" data-open="modelsPage"><span>🧠</span><b>مدیریت مدل‌ها</b><small>دریافت، بارگذاری و حذف مدل</small></button>
+  <button class="directory-card" data-open="learnPage"><span>📚</span><b>دفترچه یادگیری</b><small>ثبت و نگهداری یادداشت‌ها</small></button>
+  <button class="directory-card" data-open="reviewPage"><span>🔁</span><b>مرورهای زمان‌بندی‌شده</b><small>تمرین یادآوری مطالب</small></button>
+  <button class="directory-card" data-open="quizPage"><span>✦</span><b>آزمون دانش عمومی</b><small>پرسش‌های کوتاه تمرینی</small></button>
+ </div>
 </section>
-<section id="quiz" class="page">
-  <div class="section-title"><div><span class="eyebrow">دانش عمومی</span><h2>آزمون کوتاه</h2></div></div>
-  <div id="quizArea"></div>
+<section id="datePage" class="screen">
+ <div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">تقویم</span><h1>تاریخ امروز</h1><p>تاریخ‌ها بر اساس منطقه زمانی ایران نمایش داده می‌شوند.</p></div>
+ <article class="date-card"><span>تاریخ میلادی</span><strong id="gregorianDate">—</strong><hr><span>تاریخ شمسی</span><strong id="persianDate" class="persian-date">—</strong><small>منطقه زمانی: Asia/Tehran</small></article>
+ <p class="date-note">تاریخ‌ها از تقویم دستگاه با منطقه زمانی تهران محاسبه می‌شوند؛ برای نمایش تاریخ روز ایران، اتصال اینترنت لازم نیست.</p>
 </section>
+<section id="modelsPage" class="screen">
+  <div class="page-heading"><button class="back-button" data-back>→ بازگشت</button><span class="eyebrow">مدیریت مدل‌های هوش مصنوعی</span><h1>مدل‌ها و دانلود</h1><p>مدل زبانی، فایل آموزش‌دیده‌ای است که می‌تواند متن را پردازش کند و پاسخ تولید کند. مدل‌های محلی پس از دریافت فایل، روی دستگاه اجرا می‌شوند.</p></div>
+  <div class="info-panel"><h2>وضعیت اتصال</h2><p id="networkStatus" role="status">در حال بررسی اتصال…</p><p class="muted">برای دریافت فایل مدل، اتصال اینترنت لازم است. پس از دانلود کامل، اجرای مدل برای پاسخ‌گویی به اینترنت نیاز ندارد.</p></div>
+  <article class="model-card">
+    <div class="model-top"><span class="model-label">مدل متنی · متن‌باز</span><span class="model-size">حدود ۱٫۱۲ گیگابایت</span></div>
+    <h2>Qwen2.5 1.5B Instruct</h2>
+    <p>مدل زبانی با حدود ۱٫۵ میلیارد پارامتر، در قالب GGUF فشرده Q4_K_M. نسخه Instruct برای دنبال‌کردن دستورها و گفت‌وگوی متنی تنظیم شده است.</p>
+    <dl><div><dt>ناشر</dt><dd>Qwen Team</dd></div><div><dt>فرمت فایل</dt><dd>GGUF · Q4_K_M</dd></div><div><dt>مجوز</dt><dd>Apache 2.0</dd></div><div><dt>پردازش</dt><dd>محلی روی CPU دستگاه</dd></div></dl>
+    <h3>کاربردهای عمومی</h3><ul><li>پاسخ به پرسش‌های متنی و توضیح مفاهیم</li><li>خلاصه‌سازی و بازنویسی متن</li><li>کمک به تولید ایده و ساخت پرسش‌وپاسخ</li></ul>
+    <p class="caution">کیفیت پاسخ به زبان، موضوع و سخت‌افزار وابسته است. پاسخ‌های مدل ممکن است نادرست یا ناقص باشند؛ اطلاعات مهم را با منبع معتبر بررسی کنید. سرعت اجرا و کیفیت فارسی روی همه دستگاه‌ها یکسان نیست.</p>
+    <div class="model-actions"><button id="modelDownload" class="primary">دانلود مدل</button><button id="modelLoad" class="secondary">بارگذاری مدل</button><button id="modelDelete" class="text-button">حذف فایل دانلودشده</button></div>
+    <div class="progress-track"><div id="modelProgress"></div></div><p id="modelStatus" class="status-text" role="status">برای دریافت مدل، فضای خالی کافی و اتصال اینترنت لازم است.</p>
+    <p class="source-link">اطلاعات و فایل رسمی: <a href="https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF" target="_blank" rel="noopener">مخزن Qwen در Hugging Face</a></p>
+  </article>
+  <div class="info-panel"><h2>مدل محلی چگونه کار می‌کند؟</h2><p>پس از دانلود، فایل در فضای خصوصی برنامه ذخیره می‌شود. هنگام بارگذاری، موتور llama.cpp مدل را در حافظه دستگاه آماده می‌کند. اندازه فایل دانلودی با میزان RAM موردنیاز یکسان نیست؛ اجرای مدل به حافظه بیشتری نیاز دارد و ممکن است روی برخی دستگاه‌ها کند باشد.</p></div>
+</section>
+<section id="learnPage" class="screen secondary-screen"><div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">دفترچه شخصی</span><h1>یادگیری‌های من</h1><p>یادداشت‌ها را ثبت کن و در زمان مناسب دوباره مرور کن.</p></div>
+<form id="learnForm" class="panel"><label>عنوان موضوع<input id="topic" maxlength="80" placeholder="مثلاً: حافظه بلندمدت" required></label><label>خلاصه یادگیری<textarea id="note" rows="3" maxlength="1000" placeholder="با زبان خودت توضیح بده..."></textarea></label><label>سؤال مرور<input id="question" maxlength="160" placeholder="چه چیزی را باید به یاد بیاوری؟"></label><label>پاسخ<textarea id="answer" rows="2" maxlength="500" placeholder="پاسخ کوتاه"></textarea></label><button class="primary" type="submit">ذخیره یادگیری</button></form>
+<div class="ai-panel"><h2>ابزارهای مطالعه با هوش مصنوعی</h2><p>با مدل بارگذاری‌شده می‌توانی از متن درس خلاصه یا فلش‌کارت بسازی.</p><div class="model-actions"><button id="aiSummarize" class="secondary" type="button">خلاصه‌سازی متن</button><button id="aiFlashcard" class="secondary" type="button">ساخت فلش‌کارت</button></div><p id="aiStatus" class="status-text" role="status"></p></div><div id="notesList"></div></section>
+<section id="reviewPage" class="screen secondary-screen"><div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">بازیابی فعال</span><h1>مرورهای امروز</h1></div><div id="reviewArea"></div></section>
+<section id="quizPage" class="screen secondary-screen"><div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">تمرین کوتاه</span><h1>آزمون دانش عمومی</h1></div><div id="quizArea"></div></section>
 </main>
-<footer>نسخه ۱.۱ · مطالب روی همین دستگاه ذخیره می‌شوند.</footer>
+<footer>مایندکیپ · یادداشت‌ها و فایل مدل در حافظه خصوصی برنامه نگهداری می‌شوند.</footer>
 <script src="app.js"></script>
-</body>
-</html>
+</body></html>
