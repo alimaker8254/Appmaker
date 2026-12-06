@@ -43,6 +43,7 @@ jobs:
           import xml.etree.ElementTree as ET
           import pathlib
           p='android/app/src/main/AndroidManifest.xml'
+          ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
           tree=ET.parse(p); root=tree.getroot()
           ns='{http://schemas.android.com/apk/res/android}'
           for permission in ['android.permission.SCHEDULE_EXACT_ALARM','android.permission.RECEIVE_BOOT_COMPLETED']:
