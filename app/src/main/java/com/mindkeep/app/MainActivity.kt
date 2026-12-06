@@ -77,8 +77,9 @@ class MainActivity : Activity() {
                 try {
                     modelFile.parentFile?.mkdirs()
                     if (modelFile.isFile && modelFile.length() > 100_000_000L) throw IllegalStateException("مدل قبلاً دانلود شده است؛ برای استفاده آن را بارگذاری کن.")
-                    if (filesDir.usableSpace < (EXPECTED_BYTES - offset).coerceAtLeast(0L) + 150_000_000L) throw IllegalStateException("فضای خالی کافی برای ادامه دانلود باقی نمانده است.")
+
                     val offset = if (part.exists()) part.length() else 0L
+                    if (filesDir.usableSpace < (EXPECTED_BYTES - offset).coerceAtLeast(0L) + 150_000_000L) throw IllegalStateException("فضای خالی کافی برای ادامه دانلود باقی نمانده است.")
                     js("window.onModelStatus", if (offset > 0) "ادامه دانلود از " + (offset / (1024*1024)) + " مگابایت قبلی…" else "شروع دانلود مدل…")
                     connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                         connectTimeout=30000; readTimeout=120000; instanceFollowRedirects=true
