@@ -14,7 +14,8 @@ $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){
 $('#modelDownload').onclick=()=>{if(!navigator.onLine){$('#modelStatus').textContent='اتصال اینترنت برقرار نیست. دستگاه آفلاین است؛ برای دانلود مدل به اینترنت وصل شوید و دوباره تلاش کنید.';return}if(typeof MindKeepAI==='undefined'){$('#modelStatus').textContent='دانلود مدل فقط در نسخه اندروید پشتیبانی می‌شود.';return}$('#modelDownload').disabled=true;MindKeepAI.downloadModel()};
 $('#modelLoad').onclick=()=>{if(typeof MindKeepAI==='undefined'){$('#modelStatus').textContent='بارگذاری مدل فقط در نسخه اندروید پشتیبانی می‌شود.';return}$('#modelLoad').disabled=true;MindKeepAI.loadModel()};
 $('#modelDelete').onclick=()=>{if(typeof MindKeepAI!=='undefined'&&confirm('فایل مدل از حافظه برنامه حذف شود؟'))MindKeepAI.deleteModel()};
-window.onModelStatus=m=>{$('#modelStatus').textContent=m;$('#modelDownload').disabled=false;$('#modelLoad').disabled=false};
+window.onModelStatus=m=>{$('#modelStatus').textContent=m;$('#modelLoad').disabled=false};
+window.onModelFinished=()=>{$('#modelDownload').disabled=false};
 window.onModelProgress=n=>$('#modelProgress').style.width=Math.max(0,Math.min(100,Number(n)))+'%';
 window.onModelReady=()=>{$('#modelStatus').textContent='مدل با موفقیت بارگذاری شد و آماده استفاده است.'};
 window.onAiStatus=m=>{$('#aiStatus').textContent=m};
