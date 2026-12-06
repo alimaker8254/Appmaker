@@ -28,8 +28,11 @@ jobs:
           mkdir -p www
           cp index.html app.js style.css manifest.webmanifest www/
           if [ -f sw.js ]; then cp sw.js www/; fi
+          cp iranian-events-1405.json www/
       - name: Install Capacitor
         run: npm install
+      - name: Build notification bridge
+        run: npm run build:notifications
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Android project
