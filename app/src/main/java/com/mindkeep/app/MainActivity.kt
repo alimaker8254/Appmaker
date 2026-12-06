@@ -2,6 +2,11 @@ package com.mindkeep.app
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import java.io.RandomAccessFile
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -33,6 +38,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(35, 22, 47)
         window.navigationBarColor = android.graphics.Color.rgb(35, 22, 47)
+        hideSystemBars()
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -41,6 +47,21 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(LocalAiBridge(), "MindKeepAI")
         webView.loadUrl("file:///android_asset/index.html")
         setContentView(webView)
+    }
+    @Suppress("DEPRECATION")
+    private fun hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let { c ->
+                c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
     }
     private fun js(name: String, vararg args: String) {
         val encoded = args.joinToString(",") { JSONObject.quote(it) }
@@ -55,26 +76,57 @@ class MainActivity : Activity() {
                 val part = File(modelFile.parentFile, "$MODEL_NAME.part")
                 try {
                     modelFile.parentFile?.mkdirs()
-                    if (filesDir.usableSpace < EXPECTED_BYTES + 300_000_000L) throw IllegalStateException("فضای خالی کافی نیست؛ حدود ۱٫۵ گیگابایت فضا لازم است.")
-                    js("window.onModelStatus", "در حال دانلود مدل حدود ۱٫۱۲ گیگابایتی…")
-                    connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply { connectTimeout=20000;readTimeout=60000;instanceFollowRedirects=true;setRequestProperty("User-Agent","MindKeep-Android") }
+                    if (modelFile.isFile && modelFile.length() > 100_000_000L) throw IllegalStateException("مدل قبلاً دانلود شده است؛ برای استفاده آن را بارگذاری کن.")
+                    if (filesDir.usableSpace < 300_000_000L) throw IllegalStateException("فضای خالی کافی نیست.")
+                    val offset = if (part.exists()) part.length() else 0L
+                    js("window.onModelStatus", if (offset > 0) "ادامه دانلود از " + (offset / (1024*1024)) + " مگابایت قبلی…" else "شروع دانلود مدل…")
+                    connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+                        connectTimeout=30000; readTimeout=120000; instanceFollowRedirects=true
+                        setRequestProperty("User-Agent","MindKeep-Android")
+                        if(offset>0) setRequestProperty("Range","bytes="+offset+"-")
+                    }
                     connection.connect()
-                    if (connection.responseCode !in 200..299) throw IllegalStateException("دانلود مدل شروع نشد (HTTP ${connection.responseCode}).")
-                    val total=connection.contentLengthLong;var copied=0L
-                    connection.inputStream.use { input -> FileOutputStream(part).use { output ->
-                        val buffer=ByteArray(1024*1024)
-                        while(true){val count=input.read(buffer);if(count<0)break;output.write(buffer,0,count);copied+=count
-                            if(total>0 && copied%(16L*1024*1024)<buffer.size)js("window.onModelProgress",((copied*100/total).toInt()).toString())
-                        };output.fd.sync()
-                    }}
-                    if(part.length()<100_000_000L)throw IllegalStateException("فایل دانلودشده کامل نیست.")
-                    part.inputStream().use { input -> val magic=ByteArray(4);if(input.read(magic)!=4||String(magic)!="GGUF")throw IllegalStateException("فایل دانلودشده قالب GGUF معتبر ندارد.") }
-                    if(modelFile.exists())modelFile.delete()
-                    if(!part.renameTo(modelFile))throw IllegalStateException("ذخیره فایل مدل ناموفق بود.")
-                    js("window.onModelProgress","100");js("window.onModelStatus","دانلود مدل کامل شد. برای استفاده، مدل را بارگذاری کن.")
-                } catch(e:Exception){part.delete();js("window.onModelStatus",e.message?:"خطا در دانلود مدل.")} finally {connection?.disconnect()}
+                    val code=connection.responseCode
+                    if(offset>0 && code==HttpURLConnection.HTTP_OK) throw IllegalStateException("سرور ادامه دانلود را نپذیرفت؛ فایل نیمه‌کاره حفظ شد.")
+                    if(offset>0 && code!=HttpURLConnection.HTTP_PARTIAL) throw IllegalStateException("پاسخ سرور برای ادامه دانلود معتبر نیست (HTTP "+code+"). فایل قبلی حفظ شد.")
+                    if(offset==0L && code !in 200..299) throw IllegalStateException("دانلود مدل شروع نشد (HTTP "+code+").")
+                    val contentRange=connection.getHeaderField("Content-Range")
+                    if(offset>0 && (contentRange==null || !contentRange.startsWith("bytes "+offset+"-"))) throw IllegalStateException("محدوده ادامه دانلود با فایل ذخیره‌شده هماهنگ نیست؛ فایل قبلی حفظ شد.")
+                    val rangeTotal=contentRange?.substringAfterLast("/")?.toLongOrNull()
+                    val total=rangeTotal ?: if(connection.contentLengthLong>0) offset+connection.contentLengthLong else -1L
+                    RandomAccessFile(part,"rw").use { output ->
+                        if(offset==0L) output.setLength(0)
+                        output.seek(offset)
+                        connection.inputStream.use { input ->
+                            val buffer=ByteArray(256*1024); var lastProgress=-1
+                            while(true) {
+                                val count=input.read(buffer); if(count<0) break
+                                output.write(buffer,0,count)
+                                val current=output.filePointer
+                                if(total>0) {
+                                    val progress=((current*100)/total).toInt().coerceIn(0,100)
+                                    if(progress!=lastProgress) { lastProgress=progress; js("window.onModelProgress",progress.toString()); js("window.onModelStatus","دریافت فایل: "+progress+"٪") }
+                                } else js("window.onModelStatus","دریافت فایل؛ "+(current/(1024*1024))+" مگابایت ذخیره شد.")
+                            }
+                        }
+                    }
+                    RandomAccessFile(part,"rw").use { it.fd.sync() }
+                    if(total>0 && part.length()!=total) throw IllegalStateException("ارتباط قطع شد؛ دفعه بعد از همین‌جا ادامه می‌یابد.")
+                    if(part.length()<100_000_000L) throw IllegalStateException("فایل کامل نیست؛ بخش دانلود حفظ شد.")
+                    part.inputStream().use { input -> val magic=ByteArray(4); if(input.read(magic)!=4 || String(magic)!="GGUF") throw IllegalStateException("فایل قالب GGUF معتبر ندارد؛ دانلود حفظ شد.") }
+                    if(modelFile.exists()) modelFile.delete()
+                    if(!part.renameTo(modelFile)) throw IllegalStateException("ذخیره فایل ناموفق بود؛ فایل موقت حفظ شد.")
+                    js("window.onModelProgress","100")
+                    js("window.onModelStatus","دانلود کامل شد. برای استفاده، مدل را بارگذاری کن.")
+                    js("window.onModelFinished")
+                } catch(e:Exception) {
+                    val saved=if(part.exists()) " مقدار ذخیره‌شده: "+(part.length()/(1024*1024))+" مگابایت." else ""
+                    js("window.onModelStatus",(e.message?:"ارتباط قطع شد؛ دفعه بعد ادامه می‌یابد.")+saved)
+                    js("window.onModelFinished")
+                } finally { connection?.disconnect() }
             }
         }
+
         @JavascriptInterface fun loadModel(){worker.execute{try{if(!hasModel())throw IllegalStateException("ابتدا مدل را دانلود کن.");js("window.onModelStatus","در حال بارگذاری مدل؛ ممکن است کمی طول بکشد…");if(!nativeLoadModel(modelFile.absolutePath))throw IllegalStateException("بارگذاری مدل ناموفق بود. فضای آزاد و فایل مدل را بررسی کن.");modelLoaded=true;js("window.onModelStatus","مدل آماده استفاده است.");js("window.onModelReady")}catch(e:Exception){js("window.onModelStatus",e.message?:"خطا در بارگذاری مدل.")}}}
         @JavascriptInterface fun generate(action:String,topic:String,text:String){worker.execute{try{if(!hasModel())throw IllegalStateException("مدل هنوز دانلود نشده است.");if(!modelLoaded)throw IllegalStateException("مدل دانلود شده اما هنوز بارگذاری نشده است. به صفحه مدل‌ها برو و «بارگذاری مدل» را انتخاب کن.")
             val task=when(action){"summarize"->"متن زیر را به فارسی روان و دقیق در چند نکته خلاصه کن. فقط خلاصه را برگردان.";"flashcard"->"از متن زیر یک سؤال آموزشی و پاسخ کوتاه به فارسی بساز. فقط یک JSON معتبر با کلیدهای question و answer برگردان." ;else->"به پرسش کاربر به فارسی روشن، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، عدم اطمینان را بیان کن. اطلاعات مهم را با قطعیت بی‌پشتوانه بیان نکن."}
