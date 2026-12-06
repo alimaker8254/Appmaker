@@ -7,6 +7,8 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import java.io.RandomAccessFile
+import java.io.PrintWriter
+import java.io.StringWriter
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -37,6 +39,8 @@ class MainActivity : Activity() {
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashReporter()
+        showPreviousCrashReport()
         window.statusBarColor = android.graphics.Color.rgb(35, 22, 47)
         window.navigationBarColor = android.graphics.Color.rgb(35, 22, 47)
         hideSystemBars()
@@ -48,6 +52,38 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(LocalAiBridge(), "MindKeepAI")
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun installCrashReporter() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val sw = StringWriter()
+                error.printStackTrace(PrintWriter(sw))
+                val report = "MindKeep crash report\\nAndroid: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}\\nThread: ${thread.name}\\n\\n${sw}"
+                File(filesDir, "last_crash.txt").writeText(report, Charsets.UTF_8)
+            } catch (_: Exception) { }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun showPreviousCrashReport() {
+        val reportFile = File(filesDir, "last_crash.txt")
+        if (!reportFile.isFile) return
+        val report = try { reportFile.readText(Charsets.UTF_8) } catch (_: Exception) { return }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("گزارش خطای مایندکیپ")
+            .setMessage("برنامه در اجرای قبلی با خطا بسته شده است. برای پیدا کردن علت، گزارش زیر را ارسال کن.\\n\\n" + report.take(10000))
+            .setPositiveButton("ارسال گزارش") { _, _ ->
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "MindKeep crash report")
+                    putExtra(android.content.Intent.EXTRA_TEXT, report)
+                }
+                startActivity(android.content.Intent.createChooser(send, "ارسال گزارش خطا"))
+            }
+            .setNegativeButton("بعداً", null)
+            .show()
     }
 
     @Synchronized
