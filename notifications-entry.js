@@ -1,4 +1,6 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { registerPlugin } from '@capacitor/core';
+const LearnLogPersistent = registerPlugin('LearnLogPersistent');
 
 const EVENT_ID_BASE = 100000;
 const EVENT_ID_RANGE = 450000;
@@ -90,23 +92,13 @@ async function schedule({ events = [], notes = [], learningStartAt = null } = {}
   }
 
   if (notes.length && learningStartAt) {
-    const ordered = [...notes].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-    const start = new Date(learningStartAt).getTime();
-    const elapsed = now - start;
-    const firstIndex = elapsed < 30000 ? 0 : Math.max(0, Math.floor(elapsed / INTERVAL_MS) + 1);
-    for (let offset = 0; offset < LEARNING_LIMIT; offset++) {
-      const cycleIndex = firstIndex + offset;
-      const note = ordered[cycleIndex % ordered.length];
-      const plannedAt = start + cycleIndex * INTERVAL_MS;
-      const at = new Date(plannedAt <= now ? now + 2000 : plannedAt);
-      notifications.push({
-        id: LEARNING_ID_BASE + (cycleIndex % LEARNING_LIMIT),
-        title: 'وقت مرور یادگیری در LearnLog ✦',
-        body: note.title || 'یادگیری ذخیره‌شده‌ات را مرور کن',
-        channelId: 'learnlog-reminders',
-        schedule: { at, allowWhileIdle: true, repeats: false },
-        extra: { type: 'learning', noteId: note.id || '' }
+    try {
+      await LearnLogPersistent.syncCycle({
+        titles: JSON.stringify([...notes].sort((a,b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).map(note => note.title || 'یادگیری ذخیره‌شده')),
+        startAt: new Date(learningStartAt).getTime()
       });
+    } catch (e) {
+      console.warn('اعلان ثابت یادگیری در نسخه وب در دسترس نیست یا همگام نشد', e);
     }
   }
 
