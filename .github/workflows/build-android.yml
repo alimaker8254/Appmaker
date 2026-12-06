@@ -35,9 +35,29 @@ jobs:
         run: npm run build:notifications
       - name: Add Android platform
         run: npx cap add android
-      - name: Add Android alarm permission
+      - name: Install native persistent notification components
         run: |
-          sed -i 's#<application#<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/java/com/learnlog/app
+          cp android-template/app/src/main/java/com/learnlog/app/*.java android/app/src/main/java/com/learnlog/app/
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          p='android/app/src/main/AndroidManifest.xml'
+          tree=ET.parse(p); root=tree.getroot()
+          ns='{http://schemas.android.com/apk/res/android}'
+          for permission in ['android.permission.SCHEDULE_EXACT_ALARM','android.permission.RECEIVE_BOOT_COMPLETED']:
+              if not any(x.get(ns+'name')==permission for x in root.findall('uses-permission')):
+                  ET.SubElement(root,'uses-permission',{ns+'name':permission})
+          app=root.find('application')
+          for name, exported, action in [
+              ('.LearnLogCycleReceiver','false',None),
+              ('.LearnLogBootReceiver','true','android.intent.action.BOOT_COMPLETED')]:
+              if not any(x.tag=='receiver' and x.get(ns+'name')==name for x in app.findall('receiver')):
+                  r=ET.SubElement(app,'receiver',{ns+'name':name,'android:enabled':'true','android:exported':exported})
+                  if action:
+                      filt=ET.SubElement(r,'intent-filter')
+                      ET.SubElement(filt,'action',{ns+'name':action})
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
       - name: Sync Android project
         run: npx cap sync android
       - name: Build debug APK
