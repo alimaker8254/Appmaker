@@ -26,7 +26,7 @@ class MainActivity : Activity() {
     }
     private lateinit var webView: WebView
     @Volatile private var nativeLibraryAvailable = false
-    @Volatile private var nativeLibraryError = "موتور هوش مصنوعی روی این دستگاه در دسترس نیست."
+    @Volatile private var nativeLibraryError = "موتور هوش مصنوعی هنوز بارگذاری نشده است."
     private val worker = Executors.newSingleThreadExecutor()
     private val modelFile: File by lazy { File(File(filesDir, "models"), MODEL_NAME) }
     @Volatile private var modelLoaded = false
@@ -37,16 +37,6 @@ class MainActivity : Activity() {
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        try {
-            System.loadLibrary("mindkeep_llama")
-            nativeLibraryAvailable = true
-        } catch (e: LinkageError) {
-            nativeLibraryError = "موتور هوش مصنوعی بارگذاری نشد؛ برنامه در حالت عادی باز می‌شود."
-            android.util.Log.e("MindKeep", nativeLibraryError, e)
-        } catch (e: Exception) {
-            nativeLibraryError = "راه‌اندازی موتور هوش مصنوعی ناموفق بود؛ بخش‌های دیگر برنامه قابل استفاده‌اند."
-            android.util.Log.e("MindKeep", nativeLibraryError, e)
-        }
         window.statusBarColor = android.graphics.Color.rgb(35, 22, 47)
         window.navigationBarColor = android.graphics.Color.rgb(35, 22, 47)
         hideSystemBars()
@@ -56,8 +46,26 @@ class MainActivity : Activity() {
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(LocalAiBridge(), "MindKeepAI")
-        webView.loadUrl("file:///android_asset/index.html")
         setContentView(webView)
+        webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    @Synchronized
+    private fun ensureNativeLibraryLoaded() {
+        if (nativeLibraryAvailable) return
+        try {
+            System.loadLibrary("mindkeep_llama")
+            nativeLibraryAvailable = true
+            nativeLibraryError = ""
+        } catch (e: LinkageError) {
+            nativeLibraryError = "موتور هوش مصنوعی در این دستگاه بارگذاری نشد؛ سایر بخش‌های برنامه قابل استفاده‌اند."
+            android.util.Log.e("MindKeep", nativeLibraryError, e)
+            throw IllegalStateException(nativeLibraryError, e)
+        } catch (e: Exception) {
+            nativeLibraryError = "راه‌اندازی موتور هوش مصنوعی ناموفق بود؛ سایر بخش‌های برنامه قابل استفاده‌اند."
+            android.util.Log.e("MindKeep", nativeLibraryError, e)
+            throw IllegalStateException(nativeLibraryError, e)
+        }
     }
     @Suppress("DEPRECATION")
     private fun hideSystemBars() {
@@ -139,13 +147,13 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface fun loadModel(){worker.execute{try{if(!nativeLibraryAvailable)throw IllegalStateException(nativeLibraryError);if(!hasModel())throw IllegalStateException("ابتدا مدل را دانلود کن.");js("window.onModelStatus","در حال بارگذاری مدل؛ ممکن است کمی طول بکشد…");if(!nativeLoadModel(modelFile.absolutePath))throw IllegalStateException("بارگذاری مدل ناموفق بود. فضای آزاد و فایل مدل را بررسی کن.");modelLoaded=true;js("window.onModelStatus","مدل آماده استفاده است.");js("window.onModelReady")}catch(e:Exception){js("window.onModelStatus",e.message?:"خطا در بارگذاری مدل.")}}}
-        @JavascriptInterface fun generate(action:String,topic:String,text:String){worker.execute{try{if(!nativeLibraryAvailable)throw IllegalStateException(nativeLibraryError);if(!hasModel())throw IllegalStateException("مدل هنوز دانلود نشده است.");if(!modelLoaded)throw IllegalStateException("مدل دانلود شده اما هنوز بارگذاری نشده است. به صفحه مدل‌ها برو و «بارگذاری مدل» را انتخاب کن.")
+        @JavascriptInterface fun loadModel(){worker.execute{try{ensureNativeLibraryLoaded();if(!hasModel())throw IllegalStateException("ابتدا مدل را دانلود کن.");js("window.onModelStatus","در حال بارگذاری مدل؛ ممکن است کمی طول بکشد…");if(!nativeLoadModel(modelFile.absolutePath))throw IllegalStateException("بارگذاری مدل ناموفق بود. فضای آزاد و فایل مدل را بررسی کن.");modelLoaded=true;js("window.onModelStatus","مدل آماده استفاده است.");js("window.onModelReady")}catch(e:Exception){js("window.onModelStatus",e.message?:"خطا در بارگذاری مدل.")}}}
+        @JavascriptInterface fun generate(action:String,topic:String,text:String){worker.execute{try{ensureNativeLibraryLoaded();if(!hasModel())throw IllegalStateException("مدل هنوز دانلود نشده است.");if(!modelLoaded)throw IllegalStateException("مدل دانلود شده اما هنوز بارگذاری نشده است. به صفحه مدل‌ها برو و «بارگذاری مدل» را انتخاب کن.")
             val task=when(action){"summarize"->"متن زیر را به فارسی روان و دقیق در چند نکته خلاصه کن. فقط خلاصه را برگردان.";"flashcard"->"از متن زیر یک سؤال آموزشی و پاسخ کوتاه به فارسی بساز. فقط یک JSON معتبر با کلیدهای question و answer برگردان." ;else->"به پرسش کاربر به فارسی روشن، دقیق و مفید پاسخ بده. اگر مطمئن نیستی، عدم اطمینان را بیان کن. اطلاعات مهم را با قطعیت بی‌پشتوانه بیان نکن."}
             val prompt="<|im_start|>system\nتو دستیار هوشمند مایندکیپ هستی. پاسخ‌ها را به فارسی ساده و دقیق بنویس.<|im_end|>\n<|im_start|>user\n$task\nموضوع: $topic\nمتن یا پرسش: $text<|im_end|>\n<|im_start|>assistant\n"
             js("window.onAiStatus","در حال تولید پاسخ روی گوشی…");val result=nativeGenerate(prompt,220);if(result.isBlank())throw IllegalStateException("مدل پاسخی تولید نکرد؛ دوباره تلاش کن.");js("window.onAiResult",action,result)
         }catch(e:Exception){js("window.onAiError",e.message?:"خطای اجرای مدل.")}}}
-        @JavascriptInterface fun deleteModel(){worker.execute{if(nativeLibraryAvailable)nativeUnloadModel();modelLoaded=false;val deleted=!modelFile.exists()||modelFile.delete();js("window.onModelStatus",if(deleted)"فایل مدل حذف شد." else "حذف فایل مدل ناموفق بود.")}}
+        @JavascriptInterface fun deleteModel(){worker.execute{if(nativeLibraryAvailable){try{nativeUnloadModel()}catch(e:Exception){android.util.Log.w("MindKeep","Native unload failed",e)}};modelLoaded=false;val deleted=!modelFile.exists()||modelFile.delete();js("window.onModelStatus",if(deleted)"فایل مدل حذف شد." else "حذف فایل مدل ناموفق بود.")}}
     }
     override fun onDestroy(){if(nativeLibraryAvailable){try{worker.execute{nativeUnloadModel()}}catch(e:Exception){android.util.Log.w("MindKeep","Native cleanup skipped",e)}};worker.shutdown();if(::webView.isInitialized){webView.removeJavascriptInterface("MindKeepAI");webView.destroy()};super.onDestroy()}
 }
