@@ -11,9 +11,9 @@ android {
     defaultConfig {
         applicationId = "com.mindkeep.app"
         minSdk = 23
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        targetSdk = 34
+        versionCode = 3
+        versionName = "1.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
