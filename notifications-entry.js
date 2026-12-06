@@ -30,8 +30,33 @@ async function ensureChannel() {
 async function requestPermission() {
   let p = await LocalNotifications.checkPermissions();
   if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
-  if (p.display === 'granted') await ensureChannel();
+  if (p.display === 'granted') {
+    await ensureChannel();
+    try {
+      let exact = await LocalNotifications.checkExactNotificationSetting();
+      if (exact.exact_alarm !== 'granted') {
+        await LocalNotifications.changeExactNotificationSetting();
+      }
+    } catch (e) {
+      console.warn('دسترسی زمان‌بندی دقیق بررسی نشد', e);
+    }
+  }
   return p.display === 'granted';
+}
+
+async function testNotification() {
+  const ok = await requestPermission();
+  if (!ok) throw new Error('مجوز نمایش اعلان فعال نیست.');
+  await LocalNotifications.schedule({
+    notifications: [{
+      id: 999999,
+      title: 'آزمایش اعلان LearnLog',
+      body: 'اگر این پیام را می‌بینی، اعلان‌های گوشی درست کار می‌کنند.',
+      channelId: 'learnlog-reminders',
+      schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true }
+    }]
+  });
+  return true;
 }
 
 async function schedule({ events = [], notes = [], learningStartAt = null } = {}) {
@@ -89,4 +114,4 @@ async function schedule({ events = [], notes = [], learningStartAt = null } = {}
   return true;
 }
 
-window.LearnLogNotifications = { requestPermission, schedule };
+window.LearnLogNotifications = { requestPermission, schedule, testNotification };
