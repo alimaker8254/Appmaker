@@ -35,6 +35,9 @@ jobs:
         run: npm run build:notifications
       - name: Add Android platform
         run: npx cap add android
+      - name: Add Android alarm permission
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <application#' android/app/src/main/AndroidManifest.xml
       - name: Sync Android project
         run: npx cap sync android
       - name: Build debug APK
