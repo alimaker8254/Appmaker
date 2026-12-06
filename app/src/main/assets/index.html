@@ -8,7 +8,7 @@
 <body>
 <header class="topbar">
   <div class="brand"><div class="logo">م</div><div><b>مایندکیپ</b><small>دستیار هوشمند آفلاین</small></div></div>
-  <button id="openModels" class="icon-button" aria-label="مدیریت مدل‌ها" title="مدیریت مدل‌ها">☷</button>
+  <div class="header-actions"><button id="openDirectory" class="icon-button" aria-label="بخش‌های برنامه" title="بخش‌های برنامه">▦</button><button id="openModels" class="icon-button" aria-label="مدیریت مدل‌ها" title="مدیریت مدل‌ها">☷</button></div>
 </header>
 <main>
 <section id="homePage" class="screen active">
@@ -24,6 +24,21 @@
   <div class="quick-links">
     <button data-open="learnPage">دفترچه یادگیری</button><button data-open="reviewPage">مرورها</button><button data-open="quizPage">آزمون دانش</button>
   </div>
+</section>
+<section id="directoryPage" class="screen">
+ <div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">راهنمای بخش‌های برنامه</span><h1>همه بخش‌ها</h1><p>برای ورود به هر قسمت، کارت مربوط به آن را انتخاب کن.</p></div>
+ <div class="directory-grid">
+  <button class="directory-card" data-open="datePage"><span>📅</span><b>تاریخ امروز</b><small>نمایش تاریخ میلادی و شمسی ایران</small></button>
+  <button class="directory-card" data-open="modelsPage"><span>🧠</span><b>مدیریت مدل‌ها</b><small>دریافت، بارگذاری و حذف مدل</small></button>
+  <button class="directory-card" data-open="learnPage"><span>📚</span><b>دفترچه یادگیری</b><small>ثبت و نگهداری یادداشت‌ها</small></button>
+  <button class="directory-card" data-open="reviewPage"><span>🔁</span><b>مرورهای زمان‌بندی‌شده</b><small>تمرین یادآوری مطالب</small></button>
+  <button class="directory-card" data-open="quizPage"><span>✦</span><b>آزمون دانش عمومی</b><small>پرسش‌های کوتاه تمرینی</small></button>
+ </div>
+</section>
+<section id="datePage" class="screen">
+ <div class="page-heading"><button class="back-button" data-back>→ خانه</button><span class="eyebrow">تقویم</span><h1>تاریخ امروز</h1><p>تاریخ‌ها بر اساس منطقه زمانی ایران نمایش داده می‌شوند.</p></div>
+ <article class="date-card"><span>تاریخ میلادی</span><strong id="gregorianDate">—</strong><hr><span>تاریخ شمسی</span><strong id="persianDate" class="persian-date">—</strong><small>منطقه زمانی: Asia/Tehran</small></article>
+ <p class="date-note">تاریخ‌ها از تقویم دستگاه با منطقه زمانی تهران محاسبه می‌شوند؛ برای نمایش تاریخ روز ایران، اتصال اینترنت لازم نیست.</p>
 </section>
 <section id="modelsPage" class="screen">
   <div class="page-heading"><button class="back-button" data-back>→ بازگشت</button><span class="eyebrow">مدیریت مدل‌های هوش مصنوعی</span><h1>مدل‌ها و دانلود</h1><p>مدل زبانی، فایل آموزش‌دیده‌ای است که می‌تواند متن را پردازش کند و پاسخ تولید کند. مدل‌های محلی پس از دریافت فایل، روی دستگاه اجرا می‌شوند.</p></div>

@@ -3,6 +3,7 @@ let data=JSON.parse(localStorage.getItem(KEY)||'{"notes":[],"streak":0,"lastDay"
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(data));renderStudy()}, today=()=>new Date().toISOString().slice(0,10), addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)}, esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openScreen(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));window.scrollTo(0,0)}
 $('#openModels').onclick=()=>{updateNetwork();openScreen('modelsPage')};
+$('#openDirectory').onclick=()=>openScreen('directoryPage');
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>openScreen('homePage'));
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openScreen(b.dataset.open));
 function updateNetwork(){const online=navigator.onLine;$('#networkStatus').textContent=online?'اتصال اینترنت در دسترس به نظر می‌رسد.':'دستگاه آفلاین است؛ برای دانلود مدل به اینترنت وصل شوید.'}
@@ -30,3 +31,10 @@ function renderReview(){if(!$('#reviewArea'))return;const n=dueNotes()[0];if(!n)
 const qs=[{q:'کدام سیاره به سیاره سرخ معروف است؟',a:['زهره','مشتری','مریخ','عطارد'],c:2,e:'مریخ به دلیل اکسید آهن سطحش سرخ دیده می‌شود.'},{q:'واحد نیرو در SI چیست؟',a:['ژول','نیوتن','وات','پاسکال'],c:1,e:'واحد نیرو نیوتن است.'},{q:'بزرگ‌ترین اقیانوس زمین کدام است؟',a:['اطلس','هند','آرام','منجمد شمالی'],c:2,e:'اقیانوس آرام بزرگ‌ترین اقیانوس زمین است.'}],qi=0;
 function renderQuiz(){if(!$('#quizArea'))return;const q=qs[qi%qs.length];$('#quizArea').innerHTML='<article class="quiz-card"><h3>'+q.q+'</h3><div class="answers">'+q.a.map((a,i)=>'<button class="answer" data-a="'+i+'">'+fa(i+1)+'. '+a+'</button>').join('')+'</div><p id="quizFeedback"></p><button class="secondary" id="nextQ">سؤال بعدی</button></article>';document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{$('#quizFeedback').textContent=(+b.dataset.a===q.c?'پاسخ درست است. ':'پاسخ درست نیست. ')+q.e;document.querySelectorAll('[data-a]').forEach(x=>x.disabled=true)});$('#nextQ').onclick=()=>{qi++;renderQuiz()}}
 renderStudy();updateNetwork();
+
+function renderIranDates(){
+ const zone='Asia/Tehran', now=new Date();
+ $('#gregorianDate').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-gregory',{timeZone:zone,weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(now);
+ $('#persianDate').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:zone,weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(now);
+}
+renderIranDates();
