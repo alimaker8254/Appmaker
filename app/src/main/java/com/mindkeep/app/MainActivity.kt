@@ -40,18 +40,19 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashReporter()
-        showPreviousCrashReport()
         window.statusBarColor = android.graphics.Color.rgb(35, 22, 47)
         window.navigationBarColor = android.graphics.Color.rgb(35, 22, 47)
-        hideSystemBars()
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        webView.settings.allowFileAccess = true
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(LocalAiBridge(), "MindKeepAI")
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+        webView.post { showPreviousCrashReport() }
     }
 
     private fun installCrashReporter() {
@@ -101,21 +102,6 @@ class MainActivity : Activity() {
             nativeLibraryError = "راه‌اندازی موتور هوش مصنوعی ناموفق بود؛ سایر بخش‌های برنامه قابل استفاده‌اند."
             android.util.Log.e("MindKeep", nativeLibraryError, e)
             throw IllegalStateException(nativeLibraryError, e)
-        }
-    }
-    @Suppress("DEPRECATION")
-    private fun hideSystemBars() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            window.insetsController?.let { c ->
-                c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        } else {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
     }
     private fun js(name: String, vararg args: String) {
