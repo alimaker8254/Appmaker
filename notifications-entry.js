@@ -92,11 +92,13 @@ async function schedule({ events = [], notes = [], learningStartAt = null } = {}
   if (notes.length && learningStartAt) {
     const ordered = [...notes].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const start = new Date(learningStartAt).getTime();
-    const firstIndex = Math.max(0, Math.floor((now - start) / INTERVAL_MS) + 1);
+    const elapsed = now - start;
+    const firstIndex = elapsed < 30000 ? 0 : Math.max(0, Math.floor(elapsed / INTERVAL_MS) + 1);
     for (let offset = 0; offset < LEARNING_LIMIT; offset++) {
       const cycleIndex = firstIndex + offset;
       const note = ordered[cycleIndex % ordered.length];
-      const at = new Date(start + cycleIndex * INTERVAL_MS);
+      const plannedAt = start + cycleIndex * INTERVAL_MS;
+      const at = new Date(plannedAt <= now ? now + 2000 : plannedAt);
       notifications.push({
         id: LEARNING_ID_BASE + (cycleIndex % LEARNING_LIMIT),
         title: 'وقت مرور یادگیری در LearnLog ✦',
