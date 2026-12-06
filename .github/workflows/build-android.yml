@@ -53,7 +53,7 @@ jobs:
               ('.LearnLogCycleReceiver','false',None),
               ('.LearnLogBootReceiver','true','android.intent.action.BOOT_COMPLETED')]:
               if not any(x.tag=='receiver' and x.get(ns+'name')==name for x in app.findall('receiver')):
-                  r=ET.SubElement(app,'receiver',{ns+'name':name,'android:enabled':'true','android:exported':exported})
+                  r=ET.SubElement(app,'receiver',{ns+'name':name,ns+'enabled':'true',ns+'exported':exported})
                   if action:
                       filt=ET.SubElement(r,'intent-filter')
                       ET.SubElement(filt,'action',{ns+'name':action})
