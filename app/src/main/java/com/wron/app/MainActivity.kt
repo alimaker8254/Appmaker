@@ -681,7 +681,7 @@ private fun defaultTone(key: String): Long = when (key) {
 
 @Composable
 private fun HexColorEditor(label: String, initial: Long, onApply: (Long) -> Unit) {
-    var code by remember(initial) { mutableStateOf("#" + String.format(Locale.US, "%06X", initial and 0xFFFFFF)) }
+    var code by remember(initial) { mutableStateOf(composeColorHex(initial)) }
     var error by remember { mutableStateOf("") }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
@@ -703,4 +703,10 @@ private fun HexColorEditor(label: String, initial: Long, onApply: (Long) -> Unit
             } catch (_: Exception) { error = "کد رنگ معتبر نیست." }
         }) { Text("اعمال") }
     }
+}
+
+private fun composeColorHex(value: Long): String {
+    val color = Color(value)
+    val argb = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+    return String.format(Locale.US, "#%06X", argb and 0xFFFFFF)
 }
