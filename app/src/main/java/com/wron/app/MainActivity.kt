@@ -1,7 +1,12 @@
 package com.wron.app
 
 import android.Manifest
+import android.Manifest
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.pm.PackageManager
@@ -55,6 +60,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -111,6 +118,43 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
     var currentPin by remember { mutableStateOf("") }
     var adminError by remember { mutableStateOf("") }
     var musicPlaying by remember { mutableStateOf(false) }
+    var pendingNotification by remember { mutableStateOf<Note?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pendingNotification?.let { note -> if (granted) postWronNotification(context, note) else notice = "اجازه اعلان داده نشد." }
+        pendingNotification = null
+    }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val root = JSONObject().put("format", "WRON_BACKUP_1")
+                val items = JSONArray()
+                dao.getAll().forEach { n -> items.put(JSONObject().put("id", n.id).put("title", n.title).put("description", n.description).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt).put("edited", n.edited).put("reviewCount", n.reviewCount)) }
+                root.put("notes", items).put("background", settings.background).put("card", settings.card).put("gold", settings.gold).put("volume", settings.volume)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(root.toString(2)) }
+                notice = "فایل پشتیبان ذخیره شد."
+            } catch (e: Exception) { notice = "ذخیره پشتیبان ناموفق بود: " + (e.localizedMessage ?: "خطا") }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("فایل خوانده نشد")
+                val root = JSONObject(json)
+                require(root.optString("format") == "WRON_BACKUP_1") { "فایل پشتیبان WRON معتبر نیست." }
+                val array = root.getJSONArray("notes")
+                val restored = mutableListOf<Note>()
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    restored += Note(id = item.optLong("id"), title = item.getString("title"), description = item.optString("description"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), updatedAt = item.optLong("updatedAt", System.currentTimeMillis()), edited = item.optBoolean("edited"), reviewCount = item.optInt("reviewCount").coerceIn(0, 5))
+                }
+                dao.clearAll()
+                if (restored.isNotEmpty()) dao.insertAll(restored)
+                store.saveColors(root.optLong("background", settings.background), root.optLong("card", settings.card), root.optLong("gold", settings.gold))
+                store.saveVolume(root.optDouble("volume", settings.volume.toDouble()).toFloat())
+                notice = "اطلاعات با موفقیت بازیابی شد."
+            } catch (e: Exception) { notice = "بازیابی انجام نشد: " + (e.localizedMessage ?: "فایل نامعتبر") }
+        }
+    }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
     LaunchedEffect(settings.musicUri) {
@@ -135,6 +179,12 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
             scope.launch { store.saveMusic(uri.toString()) }
             notice = "موسیقی انتخاب شد."
         }
+    }
+    fun sendNoteNotification(note: Note) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingNotification = note
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else { postWronNotification(context, note); notice = "اعلان یادداشت ارسال شد." }
     }
     fun clickSound() {
         try { ToneGenerator(AudioManager.STREAM_SYSTEM, 35).startTone(ToneGenerator.TONE_PROP_BEEP, 65) } catch (_: Exception) { }
@@ -168,7 +218,8 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                             onAdd = { editing = null; page = "editor" },
                             onSearch = { search = ""; page = "search" },
                             onSettings = { page = "settings" },
-                            onCard = { n -> clickSound(); selected = n; dialog = "noteActions" }
+                            onCard = { n -> clickSound(); selected = n; dialog = "noteActions" },
+                            onReview = { updated -> scope.launch { dao.update(updated) } }
                         )
                         "editor" -> EditorScreen(editing, cardColor, gold, onBack = { page = "home" }, onSave = { title, description ->
                             scope.launch {
@@ -185,7 +236,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                             }
                         })
                         "search" -> SearchScreen(search, notes, gold, cardColor, onSearch = { search = it }, onBack = { page = "home" }, onPick = { n -> clickSound(); selected = n; dialog = "viewNote" })
-                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() })
+                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() }, onBackup = { backupLauncher.launch("WRON-backup.json") }, onRestore = { restoreLauncher.launch(arrayOf("application/json", "text/json", "*/*")) })
                         "volume" -> VolumeScreen(settings.volume, gold, onChange = { value -> scope.launch { store.saveVolume(value) } }, onBack = { page = "settings" })
                         "changePin" -> ChangePinScreen(currentPin, newPin, confirmPin, adminError, gold, onCurrent = { currentPin = it.filter(Char::isDigit).take(4) }, onNew = { newPin = it.filter(Char::isDigit).take(4) }, onConfirm = { confirmPin = it.filter(Char::isDigit).take(4) }, onBack = { page = "settings" }, onSave = {
                             scope.launch {
@@ -214,10 +265,15 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                 "noteActions" -> selected?.let { n ->
                     WronDialog("مدیریت یادداشت", gold, onDismiss = { dialog = "" }) {
                         Text(n.title, color = Cocoa, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(n.description, color = Ink, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = { editing = n; dialog = ""; page = "editor" }, colors = ButtonDefaults.buttonColors(containerColor = Gold), modifier = Modifier.weight(1f)) { Text("ویرایش") }
                             Button(onClick = { dialog = "deleteConfirm" }, colors = ButtonDefaults.buttonColors(containerColor = Red), modifier = Modifier.weight(1f)) { Text("حذف") }
+                        }
+                        OutlinedButton(onClick = { sendNoteNotification(n); dialog = "" }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, gold)) {
+                            Icon(Icons.Default.NotificationsActive, null, tint = gold); Spacer(Modifier.width(8.dp)); Text("فرستادن به‌عنوان اعلان", color = Cocoa)
                         }
                     }
                 }
@@ -420,7 +476,7 @@ private fun SearchScreen(query: String, notes: List<Note>, gold: Color, cardColo
 }
 
 @Composable
-private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin: () -> Unit, onPin: () -> Unit, onVolume: () -> Unit, onMusic: () -> Unit, onRemoveMusic: () -> Unit, hasMusic: Boolean, onBack: () -> Unit, onExit: () -> Unit) {
+private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin: () -> Unit, onPin: () -> Unit, onVolume: () -> Unit, onMusic: () -> Unit, onRemoveMusic: () -> Unit, hasMusic: Boolean, onBack: () -> Unit, onExit: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         FrameTitle("تنظیمات", gold, onBack)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -428,6 +484,8 @@ private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin
             item { SettingTile("تنظیم رمز ورود", "تغییر رمز چهاررقمی", Icons.Default.Lock, cardColor, gold, onPin) }
             item { SettingTile("تنظیم میزان صدا", "${(volume * 100).toInt()} درصد", Icons.Default.VolumeUp, cardColor, gold, onVolume) }
             item { SettingTile("مدیریت موسیقی", if (hasMusic) "موسیقی انتخاب شده است" else "انتخاب موسیقی دلخواه", Icons.Default.MusicNote, cardColor, gold, onMusic) }
+            item { SettingTile("ذخیره اطلاعات", "ساخت فایل پشتیبان روی گوشی", Icons.Default.Save, cardColor, gold, onBackup) }
+            item { SettingTile("افزودن اطلاعات", "بازیابی از فایل پشتیبان WRON", Icons.Default.Restore, cardColor, gold, onRestore) }
             if (hasMusic) item { SettingTile("حذف موسیقی", "توقف و پاک کردن موسیقی انتخاب‌شده", Icons.Default.Delete, cardColor, gold, onRemoveMusic, Red) }
             item { SettingTile("خروج از برنامه", "بستن برنامه", Icons.Default.ExitToApp, cardColor, gold, onExit, Red) }
         }
@@ -570,4 +628,17 @@ private fun relativeTime(timestamp: Long): String {
         else -> { value = seconds / 86400; unit = "روز" }
     }
     return toPersianDigits("$value $unit پیش")
+}
+
+private fun postWronNotification(context: android.content.Context, note: Note) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val channelId = "wron_notes"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "یادآوری یادداشت‌های WRON", NotificationManager.IMPORTANCE_DEFAULT))
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, channelId) else {
+        @Suppress("DEPRECATION")
+        android.app.Notification.Builder(context)
+    }
+    val notification = builder.setSmallIcon(R.drawable.ic_wron).setContentTitle(note.title).setContentText(note.description.take(90))
+        .setStyle(android.app.Notification.BigTextStyle().bigText(note.description)).setAutoCancel(true).build()
+    manager.notify(note.id.toInt(), notification)
 }
