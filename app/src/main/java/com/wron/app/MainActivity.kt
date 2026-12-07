@@ -57,8 +57,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
 import android.icu.util.PersianCalendar
 
