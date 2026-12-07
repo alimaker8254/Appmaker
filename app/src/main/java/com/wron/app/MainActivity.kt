@@ -666,16 +666,22 @@ private fun AdminScreen(
             }
 
             OutlinedButton(onClick = {
-                select(selectedKey, when (selectedKey) {
+                val resetValue = when (selectedKey) {
                     "background" -> Cream.value.toLong()
                     "card" -> Color(0xFFFFFDF7).value.toLong()
                     "gold" -> Gold.value.toLong()
                     else -> defaultTone(selectedKey)
-                })
+                }
+                select(selectedKey, resetValue)
+                val nextBg = if (selectedKey == "background") resetValue else chosenBg
+                val nextCard = if (selectedKey == "card") resetValue else chosenCard
+                val nextGold = if (selectedKey == "gold") resetValue else chosenGold
+                val nextCustom = if (selectedKey !in listOf("background", "card", "gold")) chosenCustomColors + (selectedKey to resetValue) else chosenCustomColors
+                onSaveAll(nextBg, nextCard, nextGold, nextCustom)
             }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Icon(Icons.Default.RestartAlt, null)
                 Spacer(Modifier.width(6.dp))
-                Text("ریست رنگ همین بخش")
+                Text("ریست و ذخیره همین بخش")
             }
 
             Text("پیش‌نمایش کارت برنامه", color = Cocoa, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 7.dp))
