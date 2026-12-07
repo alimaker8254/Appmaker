@@ -238,7 +238,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                             }
                         })
                         "search" -> SearchScreen(search, notes, gold, cardColor, onSearch = { search = it }, onBack = { page = "home" }, onPick = { n -> clickSound(); selected = n; dialog = "viewNote" })
-                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() }, onBackup = { backupLauncher.launch("WRON-backup.json") }, onRestore = { restoreLauncher.launch(arrayOf("application/json", "text/json", "*/*")) })
+                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() }, onBackup = { backupLauncher.launch("WRON-backup.json") }, onRestore = { dialog = "restoreWarning" })
                         "volume" -> VolumeScreen(settings.volume, gold, onChange = { value -> scope.launch { store.saveVolume(value) } }, onBack = { page = "settings" })
                         "changePin" -> ChangePinScreen(currentPin, newPin, confirmPin, adminError, gold, onCurrent = { currentPin = it.filter(Char::isDigit).take(4) }, onNew = { newPin = it.filter(Char::isDigit).take(4) }, onConfirm = { confirmPin = it.filter(Char::isDigit).take(4) }, onBack = { page = "settings" }, onSave = {
                             scope.launch {
@@ -297,6 +297,13 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                         Text(n.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cocoa)
                         Text(n.description, color = Ink, lineHeight = 24.sp)
                         Button(onClick = { focusId = n.id; dialog = ""; page = "home" }, colors = ButtonDefaults.buttonColors(containerColor = Gold), modifier = Modifier.fillMaxWidth()) { Text("مشاهده در صفحه اصلی") }
+                    }
+                }
+                "restoreWarning" -> WronDialog("بازیابی اطلاعات", gold, onDismiss = { dialog = "" }) {
+                    Text("با بازیابی فایل، یادداشت‌های فعلی برنامه با اطلاعات داخل فایل جایگزین می‌شوند. اگر یادداشت جدیدی داری، اول از آن‌ها پشتیبان بگیر.", color = Cocoa)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { dialog = "" }, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                        Button(onClick = { dialog = ""; restoreLauncher.launch(arrayOf("application/json", "text/json", "*/*")) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Gold)) { Text("انتخاب فایل") }
                     }
                 }
                 "adminGate" -> WronDialog("ورود به پنل مدیریت", gold, onDismiss = { dialog = "" }) {
