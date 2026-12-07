@@ -36,5 +36,6 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-common:1.5.1")
+    implementation("com.ibm.icu:icu4j:76.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
