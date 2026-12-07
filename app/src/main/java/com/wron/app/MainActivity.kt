@@ -624,16 +624,16 @@ private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<S
                 }
             }
             Text("۱۰۰ رنگ قابل انتخاب برای «${selectedLabel}»", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-            palette.chunked(10).forEachIndexed { rowIndex, rowColors ->
+            palette.chunked(5).forEachIndexed { rowIndex, rowColors ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     rowColors.forEachIndexed { columnIndex, value ->
-                        val index = rowIndex * 10 + columnIndex
+                        val index = rowIndex * 5 + columnIndex
                         val isSelected = value == selectedValue
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.padding(2.dp).size(27.dp).clip(CircleShape).background(Color(value))
+                            Box(Modifier.padding(2.dp).size(32.dp).clip(CircleShape).background(Color(value))
                                 .border(if (isSelected) 3.dp else 1.dp, if (isSelected) Green else Color.Gray.copy(alpha = .45f), CircleShape)
                                 .clickable { chooseColor(selectedKey, value) })
-                            Text(String.format(Locale.US, "%02d", index + 1), fontSize = 8.sp, color = Cocoa)
+                            Text(composeColorHex(value), fontSize = 6.sp, color = Cocoa, maxLines = 1)
                         }
                     }
                 }
