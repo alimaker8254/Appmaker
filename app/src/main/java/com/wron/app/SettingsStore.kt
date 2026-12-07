@@ -54,7 +54,7 @@ class SettingsStore(private val context: Context) {
     suspend fun saveColors(background: Long, card: Long, gold: Long) {
         context.wronStore.edit { it[Keys.background] = background; it[Keys.card] = card; it[Keys.gold] = gold }
     }
-    suspend fun saveCustomColors(colors: Map<String, Long>) {
+    suspend fun saveAllColors(background: Long, card: Long, gold: Long, colors: Map<String, Long>) {\n        val json = JSONObject()\n        colors.forEach { (key, value) -> json.put(key, value) }\n        context.wronStore.edit { prefs ->\n            prefs[Keys.background] = background\n            prefs[Keys.card] = card\n            prefs[Keys.gold] = gold\n            prefs[Keys.customColors] = json.toString()\n        }\n    }\n    suspend fun saveCustomColors(colors: Map<String, Long>) {
         val json = JSONObject()
         colors.forEach { (key, value) -> json.put(key, value) }
         context.wronStore.edit { it[Keys.customColors] = json.toString() }
