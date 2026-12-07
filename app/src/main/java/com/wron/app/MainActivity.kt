@@ -251,7 +251,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                                 }
                             }
                         })
-                        "admin" -> AdminScreen(gold, bg, cardColor, settings.customColors, onColors = { b, c, g -> scope.launch { store.saveColors(b, c, g) }; notice = "تغییرات ذخیره شد." }, onCustomColors = { colors -> scope.launch { store.saveCustomColors(colors) }; notice = "رنگ‌های اختصاصی ذخیره شدند." }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onBack = { page = "settings" })
+                        "admin" -> AdminScreen(gold, bg, cardColor, settings.customColors, onSaveAll = { b, c, g, colors -> scope.launch { try { store.saveAllColors(b, c, g, colors); notice = "تمام رنگ‌ها با موفقیت ذخیره شدند." } catch (e: Exception) { notice = "ذخیره رنگ‌ها ناموفق بود: ${e.localizedMessage ?: "خطا"}" } } }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onBack = { page = "settings" })
                     }
                 }
                 if (notice.isNotBlank()) {
@@ -563,30 +563,37 @@ private fun PinField(label: String, value: String, onValue: (String) -> Unit) {
 }
 
 @Composable
-private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<String, Long>, onColors: (Long, Long, Long) -> Unit, onCustomColors: (Map<String, Long>) -> Unit, onMusic: () -> Unit, onBack: () -> Unit) {
+private fun AdminScreen(
+    gold: Color, bg: Color, card: Color, customColors: Map<String, Long>,
+    onSaveAll: (Long, Long, Long, Map<String, Long>) -> Unit,
+    onMusic: () -> Unit, onBack: () -> Unit
+) {
     var chosenBg by remember { mutableLongStateOf(bg.value.toLong()) }
     var chosenCard by remember { mutableLongStateOf(card.value.toLong()) }
     var chosenGold by remember { mutableLongStateOf(gold.value.toLong()) }
     var chosenCustomColors by remember(customColors) { mutableStateOf(customColors) }
     var selectedKey by remember { mutableStateOf("background") }
     var menuExpanded by remember { mutableStateOf(false) }
-    val colorFields = listOf(
-        "پس‌زمینه صفحات" to "background", "پس‌زمینه کارت‌ها" to "card", "خطوط و حاشیه‌ها" to "gold",
-        "عنوان کارت‌ها" to "cardTitle", "توضیحات کارت‌ها" to "cardDescription", "متن عمومی برنامه" to "bodyText",
-        "تاریخ" to "date", "نوشته WRON" to "brand", "آیکون تنظیمات" to "settingsIcon", "نوار بالایی" to "topBar",
+    var resetAllDialog by remember { mutableStateOf(false) }
+
+    val fields = listOf(
+        "پس‌زمینه صفحات" to "background", "پس‌زمینه کارت‌ها" to "card", "حاشیه‌ها و خطوط" to "gold",
+        "عنوان کارت‌ها" to "cardTitle", "توضیحات کارت‌ها" to "cardDescription", "تاریخ" to "date",
+        "نوشته WRON" to "brand", "آیکون تنظیمات" to "settingsIcon", "نوار بالایی" to "topBar",
         "خط جداکننده" to "divider", "عنوان صفحات" to "pageTitle", "عنوان تنظیمات" to "settingsTitle",
         "توضیحات تنظیمات" to "settingsSubtitle", "پس‌زمینه دکمه افزودن" to "addButton", "متن دکمه افزودن" to "addText",
         "آیکون افزودن" to "addIcon", "پس‌زمینه دکمه جست‌وجو" to "searchButton", "متن دکمه جست‌وجو" to "searchText",
         "آیکون جست‌وجو" to "searchIcon", "دکمه ویرایش" to "editButton", "دکمه حذف" to "deleteButton",
-        "دکمه ثبت" to "saveButton", "متن دکمه ثبت" to "saveText", "ستاره‌های روشن" to "reviewStar", "ستاره‌های خاموش" to "reviewEmptyStar"
+        "دکمه ثبت" to "saveButton", "متن دکمه ثبت" to "saveText", "ستاره‌های روشن" to "reviewStar",
+        "ستاره‌های خاموش" to "reviewEmptyStar", "متن عمومی" to "bodyText"
     )
-    fun currentColor(key: String): Long = when (key) {
+    fun current(key: String): Long = when (key) {
         "background" -> chosenBg
         "card" -> chosenCard
         "gold" -> chosenGold
         else -> chosenCustomColors[key] ?: defaultTone(key)
     }
-    fun chooseColor(key: String, value: Long) {
+    fun select(key: String, value: Long) {
         when (key) {
             "background" -> chosenBg = value
             "card" -> chosenCard = value
@@ -597,69 +604,125 @@ private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<S
     val palette = remember {
         List(100) { index ->
             val hue = (index % 10) * 36f
-            val saturation = 35f + (index / 10) * 7f
-            val brightness = 100f - (index / 10) * 5.5f
-            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation.coerceAtMost(98f), brightness.coerceAtLeast(45f)))).value.toLong()
+            val saturation = (38f + (index / 10) * 6.5f).coerceAtMost(96f)
+            val value = (100f - (index / 10) * 5.3f).coerceAtLeast(47f)
+            android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value)).let { Color(it).value.toLong() }
         }
     }
-    val selectedLabel = colorFields.first { it.second == selectedKey }.first
-    val selectedValue = currentColor(selectedKey)
+    val label = fields.first { it.second == selectedKey }.first
+    val selectedColor = Color(current(selectedKey))
+    val luminance = .299f * selectedColor.red + .587f * selectedColor.green + .114f * selectedColor.blue
+    val previewText = if (luminance > .58f) Color(0xFF211A14) else Color.White
+
     Column(Modifier.fillMaxSize()) {
-        FrameTitle("پنل مدیریت", gold, onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Text("انتخاب بخش موردنظر", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-            Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { menuExpanded = true }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, gold)) {
-                    Text(selectedLabel, color = Cocoa, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+        FrameTitle("پنل مدیریت رنگ‌ها", gold, onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
+            Text("۱) بخشی را که می‌خواهی تغییر بده انتخاب کن", color = Cocoa, fontWeight = FontWeight.Bold)
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                OutlinedButton(onClick = { menuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(label, color = Cocoa, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
                     Icon(Icons.Default.ArrowDropDown, null, tint = gold)
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-                    colorFields.forEach { (label, key) -> DropdownMenuItem(text = { Text(label) }, onClick = { selectedKey = key; menuExpanded = false }) }
-                }
-            }
-            Surface(Modifier.fillMaxWidth().padding(top = 10.dp), color = Color(selectedValue), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, gold)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("پیش‌نمایش رنگ انتخابی", color = if (selectedKey in listOf("background", "card", "addButton", "searchButton")) Cocoa else Color.White, fontWeight = FontWeight.Bold)
-                    Text(composeColorHex(selectedValue), color = if (selectedKey in listOf("background", "card", "addButton", "searchButton")) Cocoa else Color.White, fontSize = 13.sp)
-                }
-            }
-            Text("۱۰۰ رنگ قابل انتخاب برای «${selectedLabel}»", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-            palette.chunked(5).forEachIndexed { rowIndex, rowColors ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    rowColors.forEachIndexed { columnIndex, value ->
-                        val index = rowIndex * 5 + columnIndex
-                        val isSelected = value == selectedValue
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.padding(2.dp).size(32.dp).clip(CircleShape).background(Color(value))
-                                .border(if (isSelected) 3.dp else 1.dp, if (isSelected) Green else Color.Gray.copy(alpha = .45f), CircleShape)
-                                .clickable { chooseColor(selectedKey, value) })
-                            Text(composeColorHex(value), fontSize = 6.sp, color = Cocoa, maxLines = 1)
-                        }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    fields.forEach { (name, key) ->
+                        DropdownMenuItem(text = { Text(name) }, onClick = { selectedKey = key; menuExpanded = false })
                     }
                 }
             }
-            Text("کد رنگ انتخاب‌شده: ${composeColorHex(currentColor(selectedKey))}", color = Cocoa, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            OutlinedButton(onClick = { chooseColor(selectedKey, when (selectedKey) {
-                "background" -> Cream.value.toLong()
-                "card" -> Color.White.value.toLong()
-                "gold" -> Gold.value.toLong()
-                else -> defaultTone(selectedKey)
-            }) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), border = BorderStroke(1.dp, gold)) {
-                Text("بازگشت این بخش به رنگ پیش‌فرض", color = Cocoa)
-            }
-            Text("پیش‌نمایش کلی", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 7.dp))
-            Surface(Modifier.fillMaxWidth().height(112.dp), color = Color(chosenCard), shape = RoundedCornerShape(16.dp), border = BorderStroke(2.dp, Color(chosenGold))) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("WRON", color = Color(chosenCustomColors["brand"] ?: chosenGold), fontWeight = FontWeight.Black, fontSize = 20.sp)
-                    Text("نمونه کارت یادداشت", color = Color(chosenCustomColors["cardTitle"] ?: defaultTone("cardTitle")), fontWeight = FontWeight.Bold)
-                    Text("این یک پیش‌نمایش از ظاهر انتخاب‌شده است.", color = Color(chosenCustomColors["cardDescription"] ?: defaultTone("cardDescription")), fontSize = 12.sp)
+
+            Text("۲) رنگ را ببین و انتخاب کن", color = Cocoa, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            Surface(Modifier.fillMaxWidth().height(116.dp), color = selectedColor, shape = RoundedCornerShape(16.dp), border = BorderStroke(2.dp, gold)) {
+                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, color = previewText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(composeColorHex(current(selectedKey)), color = previewText, fontWeight = FontWeight.Black, fontSize = 23.sp)
+                    Text("نمونه رنگ واقعی", color = previewText, fontSize = 11.sp)
                 }
             }
-            Button(onClick = { onColors(chosenBg, chosenCard, chosenGold); onCustomColors(chosenCustomColors) },
-                modifier = Modifier.fillMaxWidth().padding(top = 15.dp, bottom = 12.dp).height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(chosenGold))) { Text("ذخیره همه رنگ‌ها") }
+            Text("رنگ انتخابی فقط برای همین بخش اعمال می‌شود.", color = Cocoa.copy(alpha = .7f), fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+            Text("۱۰۰ رنگ — کد HEX زیر هر رنگ", color = Cocoa, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
+
+            palette.chunked(4).forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    row.forEachIndexed { columnIndex, value ->
+                        val index = rowIndex * 4 + columnIndex
+                        val chosen = value == current(selectedKey)
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(9.dp))
+                                    .background(Color(value))
+                                    .border(if (chosen) 4.dp else 1.dp, if (chosen) Color(0xFF111111) else Color.Gray.copy(alpha = .5f), RoundedCornerShape(9.dp))
+                                    .clickable { select(selectedKey, value) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (chosen) Icon(Icons.Default.Check, null, tint = if (value == 0L) Color.Black else Color.White, modifier = Modifier.size(24.dp))
+                            }
+                            Text(composeColorHex(value), fontSize = 8.sp, color = Cocoa, maxLines = 1)
+                            Text("رنگ ${index + 1}", fontSize = 8.sp, color = Cocoa.copy(alpha = .7f))
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(7.dp))
+            }
+
+            OutlinedButton(onClick = {
+                select(selectedKey, when (selectedKey) {
+                    "background" -> Cream.value.toLong()
+                    "card" -> Color(0xFFFFFDF7).value.toLong()
+                    "gold" -> Gold.value.toLong()
+                    else -> defaultTone(selectedKey)
+                })
+            }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Icon(Icons.Default.RestartAlt, null)
+                Spacer(Modifier.width(6.dp))
+                Text("ریست رنگ همین بخش")
+            }
+
+            Text("پیش‌نمایش کارت برنامه", color = Cocoa, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 7.dp))
+            Surface(Modifier.fillMaxWidth().height(116.dp), color = Color(chosenCard), shape = RoundedCornerShape(16.dp), border = BorderStroke(2.dp, Color(chosenGold))) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("WRON", color = Color(chosenCustomColors["brand"] ?: chosenGold), fontWeight = FontWeight.Black, fontSize = 20.sp)
+                    Text("نمونه عنوان یادداشت", color = Color(chosenCustomColors["cardTitle"] ?: defaultTone("cardTitle")), fontWeight = FontWeight.Bold)
+                    Text("این متن نمونه توضیحات کارت است.", color = Color(chosenCustomColors["cardDescription"] ?: defaultTone("cardDescription")), fontSize = 12.sp)
+                }
+            }
+            Button(onClick = { onSaveAll(chosenBg, chosenCard, chosenGold, chosenCustomColors) },
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(chosenGold))) {
+                Icon(Icons.Default.Save, null)
+                Spacer(Modifier.width(8.dp))
+                Text("ذخیره واقعی همه رنگ‌ها")
+            }
+            OutlinedButton(onClick = { resetAllDialog = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Icon(Icons.Default.RestartAlt, null)
+                Spacer(Modifier.width(8.dp))
+                Text("ریست کامل همه رنگ‌ها")
+            }
             SettingTile("انتخاب موسیقی", "انتخاب فایل صوتی از گوشی", Icons.Default.MusicNote, Color.White, Color(chosenGold), onMusic)
         }
+    }
+    if (resetAllDialog) {
+        AlertDialog(
+            onDismissRequest = { resetAllDialog = false },
+            title = { Text("ریست کامل رنگ‌ها") },
+            text = { Text("تمام رنگ‌های شخصی‌سازی‌شده پاک و رنگ‌های پیش‌فرض WRON ذخیره شوند؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val defaults = listOf(
+                        "cardTitle", "cardDescription", "bodyText", "date", "brand", "settingsIcon", "topBar", "divider",
+                        "pageTitle", "settingsTitle", "settingsSubtitle", "addButton", "addText", "addIcon", "searchButton",
+                        "searchText", "searchIcon", "editButton", "deleteButton", "saveButton", "saveText", "reviewStar", "reviewEmptyStar"
+                    ).associateWith { defaultTone(it) }
+                    chosenBg = Cream.value.toLong()
+                    chosenCard = Color(0xFFFFFDF7).value.toLong()
+                    chosenGold = Gold.value.toLong()
+                    chosenCustomColors = emptyMap()
+                    onSaveAll(chosenBg, chosenCard, chosenGold, defaults)
+                    resetAllDialog = false
+                }) { Text("بله، ریست کن") }
+            },
+            dismissButton = { TextButton(onClick = { resetAllDialog = false }) { Text("انصراف") } }
+        )
     }
 }
 
