@@ -375,7 +375,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(70.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(70.dp).background(tone("topBar", Color.Transparent)), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "تنظیمات", tint = tone("settingsIcon", Cocoa), modifier = Modifier.size(25.dp)) }
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -434,7 +434,7 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
             Spacer(Modifier.height(8.dp))
             Text(note.description, color = tone("cardDescription", Ink), fontSize = 14.sp, lineHeight = 21.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            Divider(color = gold.copy(alpha = .35f), thickness = .7.dp)
+            Divider(color = tone("divider", gold).copy(alpha = .55f), thickness = .7.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 (0..4).forEach { index ->
                     Text(if (index < note.reviewCount) "★" else "☆", color = if (index < note.reviewCount) tone("reviewStar", gold) else tone("reviewEmptyStar", Cocoa.copy(alpha = .35f)), fontSize = 21.sp,
@@ -577,10 +577,13 @@ private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<S
             ColorChooser("رنگ پس‌زمینه", backgrounds, chosenBg) { chosenBg = it }
             ColorChooser("رنگ کارت‌ها", cards, chosenCard) { chosenCard = it }
             ColorChooser("رنگ حاشیه و جزئیات", golds, chosenGold) { chosenGold = it }
+            HexColorEditor("کد رنگ پس‌زمینه صفحات", chosenBg) { chosenBg = it }
+            HexColorEditor("کد رنگ کارت‌ها", chosenCard) { chosenCard = it }
+            HexColorEditor("کد رنگ خطوط و حاشیه‌ها", chosenGold) { chosenGold = it }
             Text("شخصی‌سازی رنگ هر بخش با کد HEX", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             val colorFields = listOf(
                 "عنوان کارت" to "cardTitle", "توضیحات کارت" to "cardDescription", "متن عمومی" to "bodyText", "تاریخ" to "date", "نوشته WRON" to "brand",
-                "آیکون تنظیمات" to "settingsIcon", "عنوان صفحات" to "pageTitle", "عنوان تنظیمات" to "settingsTitle",
+                "آیکون تنظیمات" to "settingsIcon", "نوار بالایی" to "topBar", "خط جداکننده" to "divider", "عنوان صفحات" to "pageTitle", "عنوان تنظیمات" to "settingsTitle",
                 "توضیح تنظیمات" to "settingsSubtitle", "پس‌زمینه دکمه افزودن" to "addButton", "متن افزودن" to "addText",
                 "آیکون افزودن" to "addIcon", "پس‌زمینه دکمه جست‌وجو" to "searchButton", "متن جست‌وجو" to "searchText",
                 "آیکون جست‌وجو" to "searchIcon", "دکمه ویرایش" to "editButton", "دکمه حذف" to "deleteButton",
@@ -679,6 +682,8 @@ private fun defaultTone(key: String): Long = when (key) {
     "date", "settingsSubtitle" -> Cocoa.copy(alpha = .65f).value.toLong()
     "brand", "reviewStar", "addIcon", "searchIcon", "pageTitle", "saveButton" -> Gold.value.toLong()
     "settingsIcon" -> Cocoa.value.toLong()
+    "topBar" -> Color.Transparent.value.toLong()
+    "divider" -> Gold.value.toLong()
     "deleteButton" -> Red.value.toLong()
     "editButton" -> Gold.value.toLong()
     "saveText" -> Color.White.value.toLong()
