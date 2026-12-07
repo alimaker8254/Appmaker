@@ -352,6 +352,15 @@ private fun LoginScreen(pin: String, error: String, onDigit: (String) -> Unit, o
 @Composable
 private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Color, focusId: Long?, onAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, onCard: (Note) -> Unit, onReview: (Note) -> Unit) {
     val listState = rememberLazyListState()
+    var dateRefresh by remember { mutableStateOf(persianDateToday()) }
+    var timeRefresh by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            timeRefresh = System.currentTimeMillis()
+            dateRefresh = persianDateToday()
+        }
+    }
     LaunchedEffect(focusId, notes) {
         if (focusId != null) {
             val index = notes.indexOfFirst { it.id == focusId }
@@ -364,7 +373,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("WRON", color = tone("brand", gold), fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                Text(persianDateToday(), color = tone("date", Cocoa.copy(alpha = .78f)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(dateRefresh, color = tone("date", Cocoa.copy(alpha = .78f)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f)); Spacer(Modifier.width(48.dp))
         }
@@ -387,7 +396,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         } else {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 5.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(notes, key = { it.id }) { note ->
-                    NoteCard(note, cardColor, gold, onClick = { onCard(note) }, onReview = onReview)
+                    NoteCard(note, cardColor, gold, onClick = { onCard(note) }, onReview = onReview, timeRefresh = timeRefresh)
                 }
             }
         }
@@ -395,7 +404,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
 }
 
 @Composable
-private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit, onReview: (Note) -> Unit) {
+private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit, onReview: (Note) -> Unit, timeRefresh: Long) {
     var resetStar by remember(note.id) { mutableStateOf<Int?>(null) }
     var resetCode by remember(note.id) { mutableStateOf("") }
     Surface(
