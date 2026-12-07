@@ -117,7 +117,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
     var musicPlaying by remember { mutableStateOf(false) }
     var pendingNotification by remember { mutableStateOf<Note?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        pendingNotification?.let { note -> if (granted) postWronNotification(context, note) else notice = "اجازه اعلان داده نشد." }
+        pendingNotification?.let { note -> if (granted) { postWronNotification(context, note); notice = "اعلان یادداشت ارسال شد." } else notice = "اجازه اعلان داده نشد." }
         pendingNotification = null
     }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -572,7 +572,7 @@ private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<S
             ColorChooser("رنگ حاشیه و جزئیات", golds, chosenGold) { chosenGold = it }
             Text("شخصی‌سازی رنگ هر بخش با کد HEX", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             val colorFields = listOf(
-                "عنوان کارت" to "cardTitle", "توضیحات کارت" to "cardDescription", "تاریخ" to "date", "نوشته WRON" to "brand",
+                "عنوان کارت" to "cardTitle", "توضیحات کارت" to "cardDescription", "متن عمومی" to "bodyText", "تاریخ" to "date", "نوشته WRON" to "brand",
                 "آیکون تنظیمات" to "settingsIcon", "عنوان صفحات" to "pageTitle", "عنوان تنظیمات" to "settingsTitle",
                 "توضیح تنظیمات" to "settingsSubtitle", "پس‌زمینه دکمه افزودن" to "addButton", "متن افزودن" to "addText",
                 "آیکون افزودن" to "addIcon", "پس‌زمینه دکمه جست‌وجو" to "searchButton", "متن جست‌وجو" to "searchText",
@@ -667,7 +667,7 @@ private fun postWronNotification(context: android.content.Context, note: Note) {
 }
 
 private fun defaultTone(key: String): Long = when (key) {
-    "cardTitle", "settingsTitle", "addText", "searchText" -> Cocoa.value.toLong()
+    "cardTitle", "settingsTitle", "addText", "searchText", "bodyText" -> Cocoa.value.toLong()
     "cardDescription" -> Ink.value.toLong()
     "date", "settingsSubtitle" -> Cocoa.copy(alpha = .65f).value.toLong()
     "brand", "reviewStar", "addIcon", "searchIcon", "pageTitle", "saveButton" -> Gold.value.toLong()
@@ -692,8 +692,14 @@ private fun HexColorEditor(label: String, initial: Long, onApply: (Long) -> Unit
         }
         Button(onClick = {
             try {
-                val parsed = android.graphics.Color.parseColor(if (code.startsWith("#")) code else "#$code").toLong() and 0xFFFFFFFFL
-                onApply(parsed); error = "اعمال شد"
+                val parsed = android.graphics.Color.parseColor(if (code.startsWith("#")) code else "#$code")
+                val normalized = Color(
+                    red = android.graphics.Color.red(parsed) / 255f,
+                    green = android.graphics.Color.green(parsed) / 255f,
+                    blue = android.graphics.Color.blue(parsed) / 255f,
+                    alpha = android.graphics.Color.alpha(parsed) / 255f
+                ).value.toLong()
+                onApply(normalized); error = "اعمال شد"
             } catch (_: Exception) { error = "کد رنگ معتبر نیست." }
         }) { Text("اعمال") }
     }
