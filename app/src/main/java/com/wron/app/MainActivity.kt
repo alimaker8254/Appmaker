@@ -417,7 +417,7 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
         Column(Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(note.title, modifier = Modifier.weight(1f), color = tone("cardTitle", Cocoa), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(relativeTime(note.createdAt), color = tone("date", Cocoa.copy(alpha = .55f)), fontSize = 9.sp, modifier = Modifier.padding(start = 5.dp))
+                Text(relativeTime(note.createdAt, timeRefresh), color = tone("date", Cocoa.copy(alpha = .55f)), fontSize = 9.sp, modifier = Modifier.padding(start = 5.dp))
                 if (note.edited) {
                     Surface(color = Color(0xFFE5F0E2), shape = RoundedCornerShape(20.dp)) {
                         Text("ویرایش شده", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -642,8 +642,8 @@ private fun toPersianDigits(value: String): String {
     return value.map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
 }
 
-private fun relativeTime(timestamp: Long): String {
-    val seconds = ((System.currentTimeMillis() - timestamp).coerceAtLeast(0L)) / 1000L
+private fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): String {
+    val seconds = ((now - timestamp).coerceAtLeast(0L)) / 1000L
     val value: Long
     val unit: String
     when {
