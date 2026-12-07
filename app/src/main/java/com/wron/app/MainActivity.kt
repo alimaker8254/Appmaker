@@ -1,6 +1,11 @@
 package com.wron.app
 
+import android.Manifest
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -45,9 +50,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import android.icu.util.PersianCalendar
 
 private val Cocoa = Color(0xFF4A2D22)
 private val DeepCocoa = Color(0xFF321E18)
@@ -56,6 +67,10 @@ private val Gold = Color(0xFFC49A45)
 private val Green = Color(0xFF477A50)
 private val Red = Color(0xFF9B3934)
 private val Ink = Color(0xFF38271F)
+
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE notes ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0") }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        val database = Room.databaseBuilder(applicationContext, WronDatabase::class.java, "wron.db").build()
+        val database = Room.databaseBuilder(applicationContext, WronDatabase::class.java, "wron.db").addMigrations(MIGRATION_1_2).build()
         val store = SettingsStore(applicationContext)
         setContent { WronApp(database.noteDao(), store) }
     }
@@ -282,12 +297,14 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(70.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "تنظیمات", tint = Cocoa, modifier = Modifier.size(25.dp)) }
             Spacer(Modifier.weight(1f))
-            Text("WRON", color = gold, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("WRON", color = gold, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Text(persianDateToday(), color = Cocoa.copy(alpha = .78f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f)); Spacer(Modifier.width(48.dp))
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f).height(48.dp), border = BorderStroke(1.4.dp, gold), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)) {
@@ -511,3 +528,13 @@ private fun fieldColors(gold: Color) = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Ink,
     unfocusedTextColor = Ink
 )
+
+
+private fun persianDateToday(): String {
+    val c = PersianCalendar()
+    return toPersianDigits(String.format(Locale.US, "%04d/%02d/%02d", c.get(PersianCalendar.YEAR), c.get(PersianCalendar.MONTH) + 1, c.get(PersianCalendar.DAY_OF_MONTH)))
+}
+private fun toPersianDigits(value: String): String {
+    val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
+    return value.map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
+}
