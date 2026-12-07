@@ -646,14 +646,12 @@ private fun relativeTime(timestamp: Long): String {
     return toPersianDigits("$value $unit پیش")
 }
 
+@Suppress("DEPRECATION")
 private fun postWronNotification(context: android.content.Context, note: Note) {
     val manager = context.getSystemService(NotificationManager::class.java)
     val channelId = "wron_notes"
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "یادآوری یادداشت‌های WRON", NotificationManager.IMPORTANCE_DEFAULT))
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, channelId) else {
-        @Suppress("DEPRECATION")
-        android.app.Notification.Builder(context)
-    }
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, channelId) else android.app.Notification.Builder(context)
     val notification = builder.setSmallIcon(R.drawable.ic_wron).setContentTitle(note.title).setContentText(note.description.take(90))
         .setStyle(android.app.Notification.BigTextStyle().bigText(note.description)).setAutoCancel(true).build()
     manager.notify(note.id.toInt(), notification)
