@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [ "main", "wron-app" ]
+    branches: [ "main", "wron-app", "wron-enhancements" ]
   workflow_dispatch:
 
 permissions:
