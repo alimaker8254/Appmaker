@@ -1,8 +1,0 @@
-{
-  "appId": "com.learnlog.app",
-  "appName": "LearnLog",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "https"
-  }
-}
