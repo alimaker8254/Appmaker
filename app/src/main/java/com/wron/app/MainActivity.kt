@@ -1,6 +1,11 @@
 package com.wron.app
 
+import android.Manifest
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -45,9 +50,15 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+import android.icu.util.PersianCalendar
 
 private val Cocoa = Color(0xFF4A2D22)
 private val DeepCocoa = Color(0xFF321E18)
@@ -56,6 +67,14 @@ private val Gold = Color(0xFFC49A45)
 private val Green = Color(0xFF477A50)
 private val Red = Color(0xFF9B3934)
 private val Ink = Color(0xFF38271F)
+private val LocalWronColors = staticCompositionLocalOf<Map<String, Color>> { emptyMap() }
+
+@Composable
+private fun tone(key: String, fallback: Color): Color = LocalWronColors.current[key] ?: fallback
+
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE notes ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0") }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        val database = Room.databaseBuilder(applicationContext, WronDatabase::class.java, "wron.db").build()
+        val database = Room.databaseBuilder(applicationContext, WronDatabase::class.java, "wron.db").addMigrations(MIGRATION_1_2).build()
         val store = SettingsStore(applicationContext)
         setContent { WronApp(database.noteDao(), store) }
     }
@@ -96,6 +115,48 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
     var currentPin by remember { mutableStateOf("") }
     var adminError by remember { mutableStateOf("") }
     var musicPlaying by remember { mutableStateOf(false) }
+    var pendingNotification by remember { mutableStateOf<Note?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pendingNotification?.let { note -> if (granted) postWronNotification(context, note) else notice = "اجازه اعلان داده نشد." }
+        pendingNotification = null
+    }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val root = JSONObject().put("format", "WRON_BACKUP_1")
+                val items = JSONArray()
+                dao.getAll().forEach { n -> items.put(JSONObject().put("id", n.id).put("title", n.title).put("description", n.description).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt).put("edited", n.edited).put("reviewCount", n.reviewCount)) }
+                root.put("notes", items).put("background", settings.background).put("card", settings.card).put("gold", settings.gold).put("volume", settings.volume)
+                root.put("customColors", JSONObject().apply { settings.customColors.forEach { (key, value) -> put(key, value) } })
+                val output = context.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("فایل خروجی باز نشد")
+                output.bufferedWriter().use { it.write(root.toString(2)) }
+                notice = "فایل پشتیبان ذخیره شد."
+            } catch (e: Exception) { notice = "ذخیره پشتیبان ناموفق بود: " + (e.localizedMessage ?: "خطا") }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: throw IllegalStateException("فایل خوانده نشد")
+                val root = JSONObject(json)
+                require(root.optString("format") == "WRON_BACKUP_1") { "فایل پشتیبان WRON معتبر نیست." }
+                val array = root.getJSONArray("notes")
+                val restored = mutableListOf<Note>()
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    restored += Note(id = item.optLong("id"), title = item.getString("title"), description = item.optString("description"), createdAt = item.optLong("createdAt", System.currentTimeMillis()), updatedAt = item.optLong("updatedAt", System.currentTimeMillis()), edited = item.optBoolean("edited"), reviewCount = item.optInt("reviewCount").coerceIn(0, 5))
+                }
+                dao.replaceAll(restored)
+                store.saveColors(root.optLong("background", settings.background), root.optLong("card", settings.card), root.optLong("gold", settings.gold))
+                store.saveVolume(root.optDouble("volume", settings.volume.toDouble()).toFloat())
+                val customJson = root.optJSONObject("customColors") ?: JSONObject()
+                val custom = mutableMapOf<String, Long>()
+                customJson.keys().forEach { key -> custom[key] = customJson.getLong(key) }
+                store.saveCustomColors(custom)
+                notice = "اطلاعات با موفقیت بازیابی شد."
+            } catch (e: Exception) { notice = "بازیابی انجام نشد: " + (e.localizedMessage ?: "فایل نامعتبر") }
+        }
+    }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
     LaunchedEffect(settings.musicUri) {
@@ -121,12 +182,18 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
             notice = "موسیقی انتخاب شد."
         }
     }
+    fun sendNoteNotification(note: Note) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingNotification = note
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else { postWronNotification(context, note); notice = "اعلان یادداشت ارسال شد." }
+    }
     fun clickSound() {
         try { ToneGenerator(AudioManager.STREAM_SYSTEM, 35).startTone(ToneGenerator.TONE_PROP_BEEP, 65) } catch (_: Exception) { }
     }
     fun openAdmin() { adminText = ""; adminError = ""; dialog = "adminGate" }
     BackHandler(enabled = page != "login" && page != "home") { page = if (page == "search" || page == "settings") "home" else "settings" }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalWronColors provides settings.customColors.mapValues { Color(it.value) }) {
         val bg = Color(settings.background)
         val cardColor = Color(settings.card)
         val gold = Color(settings.gold)
@@ -153,7 +220,8 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                             onAdd = { editing = null; page = "editor" },
                             onSearch = { search = ""; page = "search" },
                             onSettings = { page = "settings" },
-                            onCard = { n -> clickSound(); selected = n; dialog = "noteActions" }
+                            onCard = { n -> clickSound(); selected = n; dialog = "noteActions" },
+                            onReview = { updated -> scope.launch { dao.update(updated) } }
                         )
                         "editor" -> EditorScreen(editing, cardColor, gold, onBack = { page = "home" }, onSave = { title, description ->
                             scope.launch {
@@ -170,7 +238,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                             }
                         })
                         "search" -> SearchScreen(search, notes, gold, cardColor, onSearch = { search = it }, onBack = { page = "home" }, onPick = { n -> clickSound(); selected = n; dialog = "viewNote" })
-                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() })
+                        "settings" -> SettingsScreen(gold, cardColor, settings.volume, onAdmin = { openAdmin() }, onPin = { currentPin = ""; newPin = ""; confirmPin = ""; adminError = ""; page = "changePin" }, onVolume = { page = "volume" }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onRemoveMusic = { scope.launch { store.saveMusic("") }; notice = "موسیقی حذف شد." }, hasMusic = settings.musicUri.isNotBlank(), onBack = { page = "home" }, onExit = { (context as? Activity)?.finish() }, onBackup = { backupLauncher.launch("WRON-backup.json") }, onRestore = { restoreLauncher.launch(arrayOf("application/json", "text/json", "*/*")) })
                         "volume" -> VolumeScreen(settings.volume, gold, onChange = { value -> scope.launch { store.saveVolume(value) } }, onBack = { page = "settings" })
                         "changePin" -> ChangePinScreen(currentPin, newPin, confirmPin, adminError, gold, onCurrent = { currentPin = it.filter(Char::isDigit).take(4) }, onNew = { newPin = it.filter(Char::isDigit).take(4) }, onConfirm = { confirmPin = it.filter(Char::isDigit).take(4) }, onBack = { page = "settings" }, onSave = {
                             scope.launch {
@@ -183,7 +251,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                                 }
                             }
                         })
-                        "admin" -> AdminScreen(gold, bg, cardColor, onColors = { b, c, g -> scope.launch { store.saveColors(b, c, g) }; notice = "تغییرات ذخیره شد." }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onBack = { page = "settings" })
+                        "admin" -> AdminScreen(gold, bg, cardColor, settings.customColors, onColors = { b, c, g -> scope.launch { store.saveColors(b, c, g) }; notice = "تغییرات ذخیره شد." }, onCustomColors = { colors -> scope.launch { store.saveCustomColors(colors) }; notice = "رنگ‌های اختصاصی ذخیره شدند." }, onMusic = { musicPicker.launch(arrayOf("audio/*")) }, onBack = { page = "settings" })
                     }
                 }
                 if (notice.isNotBlank()) {
@@ -199,10 +267,15 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                 "noteActions" -> selected?.let { n ->
                     WronDialog("مدیریت یادداشت", gold, onDismiss = { dialog = "" }) {
                         Text(n.title, color = Cocoa, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(n.description, color = Ink, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { editing = n; dialog = ""; page = "editor" }, colors = ButtonDefaults.buttonColors(containerColor = Gold), modifier = Modifier.weight(1f)) { Text("ویرایش") }
-                            Button(onClick = { dialog = "deleteConfirm" }, colors = ButtonDefaults.buttonColors(containerColor = Red), modifier = Modifier.weight(1f)) { Text("حذف") }
+                            Button(onClick = { editing = n; dialog = ""; page = "editor" }, colors = ButtonDefaults.buttonColors(containerColor = tone("editButton", Gold)), modifier = Modifier.weight(1f)) { Text("ویرایش") }
+                            Button(onClick = { dialog = "deleteConfirm" }, colors = ButtonDefaults.buttonColors(containerColor = tone("deleteButton", Red)), modifier = Modifier.weight(1f)) { Text("حذف") }
+                        }
+                        OutlinedButton(onClick = { sendNoteNotification(n); dialog = "" }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, gold)) {
+                            Icon(Icons.Default.NotificationsActive, null, tint = gold); Spacer(Modifier.width(8.dp)); Text("فرستادن به‌عنوان اعلان", color = Cocoa)
                         }
                     }
                 }
@@ -241,7 +314,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
 private fun FrameTitle(title: String, gold: Color, onBack: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowForward, "بازگشت", tint = Cocoa) }
-        Text(title, modifier = Modifier.weight(1f), color = Green, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(title, modifier = Modifier.weight(1f), color = tone("pageTitle", Green), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (onBack != null) Spacer(Modifier.width(48.dp))
     }
 }
@@ -257,12 +330,16 @@ private fun LoginScreen(pin: String, error: String, onDigit: (String) -> Unit, o
         }
         if (error.isNotBlank()) Text(error, color = Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         val keys = listOf("1","2","3","4","5","6","7","8","9","⌫","0","")
-        for (row in 0..3) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (col in 0..2) {
-                    val key = keys[row * 3 + col]
-                    Box(Modifier.weight(1f).padding(vertical = 5.dp).height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, gold, RoundedCornerShape(16.dp)).clickable(enabled = key.isNotEmpty()) { if (key == "⌫") onDelete() else onDigit(key) }, contentAlignment = Alignment.Center) {
-                        Text(key, color = Cocoa, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column {
+                for (row in 0..3) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (col in 0..2) {
+                            val key = keys[row * 3 + col]
+                            Box(Modifier.weight(1f).padding(vertical = 5.dp).height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, gold, RoundedCornerShape(16.dp)).clickable(enabled = key.isNotEmpty()) { if (key == "⌫") onDelete() else onDigit(key) }, contentAlignment = Alignment.Center) {
+                                Text(key, color = Cocoa, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
@@ -273,8 +350,17 @@ private fun LoginScreen(pin: String, error: String, onDigit: (String) -> Unit, o
 }
 
 @Composable
-private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Color, focusId: Long?, onAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, onCard: (Note) -> Unit) {
+private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Color, focusId: Long?, onAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, onCard: (Note) -> Unit, onReview: (Note) -> Unit) {
     val listState = rememberLazyListState()
+    var dateRefresh by remember { mutableStateOf(persianDateToday()) }
+    var timeRefresh by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            timeRefresh = System.currentTimeMillis()
+            dateRefresh = persianDateToday()
+        }
+    }
     LaunchedEffect(focusId, notes) {
         if (focusId != null) {
             val index = notes.indexOfFirst { it.id == focusId }
@@ -282,19 +368,21 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "تنظیمات", tint = Cocoa, modifier = Modifier.size(25.dp)) }
+        Row(Modifier.fillMaxWidth().height(70.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "تنظیمات", tint = tone("settingsIcon", Cocoa), modifier = Modifier.size(25.dp)) }
             Spacer(Modifier.weight(1f))
-            Text("WRON", color = gold, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(48.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("WRON", color = tone("brand", gold), fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                Text(dateRefresh, color = tone("date", Cocoa.copy(alpha = .78f)), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f)); Spacer(Modifier.width(48.dp))
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f).height(48.dp), border = BorderStroke(1.4.dp, gold), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)) {
-                Icon(Icons.Default.Add, null, tint = gold); Spacer(Modifier.width(4.dp)); Text("افزودن", color = Cocoa, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f).height(48.dp), border = BorderStroke(1.4.dp, gold), colors = ButtonDefaults.outlinedButtonColors(containerColor = tone("addButton", Color.White))) {
+                Icon(Icons.Default.Add, null, tint = tone("addIcon", gold)); Spacer(Modifier.width(4.dp)); Text("افزودن", color = tone("addText", Cocoa), fontWeight = FontWeight.Bold)
             }
-            OutlinedButton(onClick = onSearch, modifier = Modifier.weight(1f).height(48.dp), border = BorderStroke(1.4.dp, gold), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)) {
-                Icon(Icons.Default.Search, null, tint = gold); Spacer(Modifier.width(4.dp)); Text("جست‌وجو", color = Cocoa)
+            OutlinedButton(onClick = onSearch, modifier = Modifier.weight(1f).height(48.dp), border = BorderStroke(1.4.dp, gold), colors = ButtonDefaults.outlinedButtonColors(containerColor = tone("searchButton", Color.White))) {
+                Icon(Icons.Default.Search, null, tint = tone("searchIcon", gold)); Spacer(Modifier.width(4.dp)); Text("جست‌وجو", color = tone("searchText", Cocoa))
             }
         }
         if (notes.isEmpty()) {
@@ -308,7 +396,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         } else {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 5.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(notes, key = { it.id }) { note ->
-                    NoteCard(note, cardColor, gold, onClick = { onCard(note) })
+                    NoteCard(note, cardColor, gold, onClick = { onCard(note) }, onReview = onReview, timeRefresh = timeRefresh)
                 }
             }
         }
@@ -316,9 +404,11 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
 }
 
 @Composable
-private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit) {
+private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit, onReview: (Note) -> Unit, timeRefresh: Long) {
+    var resetStar by remember(note.id) { mutableStateOf<Int?>(null) }
+    var resetCode by remember(note.id) { mutableStateOf("") }
     Surface(
-        modifier = Modifier.fillMaxWidth().height(190.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().height(204.dp).clickable(onClick = onClick),
         color = cardColor,
         shape = RoundedCornerShape(19.dp),
         border = BorderStroke(1.4.dp, gold),
@@ -326,7 +416,8 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(note.title, modifier = Modifier.weight(1f), color = Cocoa, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(note.title, modifier = Modifier.weight(1f), color = tone("cardTitle", Cocoa), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(relativeTime(note.createdAt, timeRefresh), color = tone("date", Cocoa.copy(alpha = .55f)), fontSize = 9.sp, modifier = Modifier.padding(start = 5.dp))
                 if (note.edited) {
                     Surface(color = Color(0xFFE5F0E2), shape = RoundedCornerShape(20.dp)) {
                         Text("ویرایش شده", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -334,11 +425,24 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(note.description, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Text(note.description, color = tone("cardDescription", Ink), fontSize = 14.sp, lineHeight = 21.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
             Divider(color = gold.copy(alpha = .35f), thickness = .7.dp)
-            Text("برای گزینه‌ها لمس کنید", color = Cocoa.copy(alpha = .48f), fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                (0..4).forEach { index ->
+                    Text(if (index < note.reviewCount) "★" else "☆", color = if (index < note.reviewCount) tone("reviewStar", gold) else tone("reviewEmptyStar", Cocoa.copy(alpha = .35f)), fontSize = 21.sp,
+                        modifier = Modifier.padding(horizontal = 5.dp).clickable {
+                            if (index < note.reviewCount) resetStar = index else if (index == note.reviewCount) onReview(note.copy(reviewCount = index + 1))
+                        })
+                }
+            }
         }
+    }
+    if (resetStar != null) {
+        AlertDialog(onDismissRequest = { resetStar = null; resetCode = "" }, title = { Text("خاموش‌کردن ستاره مرور") },
+            text = { Column { Text("برای خاموش‌کردن این ستاره، عبارت WRON را وارد کنید."); OutlinedTextField(value = resetCode, onValueChange = { resetCode = it }, singleLine = true, label = { Text("عبارت تأیید") }) } },
+            confirmButton = { TextButton(onClick = { if (resetCode == "WRON") { onReview(note.copy(reviewCount = resetStar ?: 0)); resetStar = null; resetCode = "" } }) { Text("تأیید") } },
+            dismissButton = { TextButton(onClick = { resetStar = null; resetCode = "" }) { Text("انصراف") } })
     }
 }
 
@@ -355,7 +459,7 @@ private fun EditorScreen(note: Note?, cardColor: Color, gold: Color, onBack: () 
             Text("توضیحات", color = Cocoa, fontWeight = FontWeight.Bold)
             OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp).padding(top = 6.dp), placeholder = { Text("توضیحات یادداشت را بنویسید...") }, minLines = 8, shape = RoundedCornerShape(13.dp), colors = fieldColors(gold))
             Text("${description.length} نویسه", color = Cocoa.copy(alpha = .55f), fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
-            Button(onClick = { if (title.isNotBlank()) onSave(title, description) }, enabled = title.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = gold), shape = RoundedCornerShape(14.dp)) { Text("ثبت", fontSize = 17.sp) }
+            Button(onClick = { if (title.isNotBlank()) onSave(title, description) }, enabled = title.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = tone("saveButton", gold)), shape = RoundedCornerShape(14.dp)) { Text("ثبت", color = tone("saveText", Color.White), fontSize = 17.sp) }
         }
     }
 }
@@ -383,7 +487,7 @@ private fun SearchScreen(query: String, notes: List<Note>, gold: Color, cardColo
 }
 
 @Composable
-private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin: () -> Unit, onPin: () -> Unit, onVolume: () -> Unit, onMusic: () -> Unit, onRemoveMusic: () -> Unit, hasMusic: Boolean, onBack: () -> Unit, onExit: () -> Unit) {
+private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin: () -> Unit, onPin: () -> Unit, onVolume: () -> Unit, onMusic: () -> Unit, onRemoveMusic: () -> Unit, hasMusic: Boolean, onBack: () -> Unit, onExit: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         FrameTitle("تنظیمات", gold, onBack)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -391,6 +495,8 @@ private fun SettingsScreen(gold: Color, cardColor: Color, volume: Float, onAdmin
             item { SettingTile("تنظیم رمز ورود", "تغییر رمز چهاررقمی", Icons.Default.Lock, cardColor, gold, onPin) }
             item { SettingTile("تنظیم میزان صدا", "${(volume * 100).toInt()} درصد", Icons.Default.VolumeUp, cardColor, gold, onVolume) }
             item { SettingTile("مدیریت موسیقی", if (hasMusic) "موسیقی انتخاب شده است" else "انتخاب موسیقی دلخواه", Icons.Default.MusicNote, cardColor, gold, onMusic) }
+            item { SettingTile("ذخیره اطلاعات", "ساخت فایل پشتیبان روی گوشی", Icons.Default.Save, cardColor, gold, onBackup) }
+            item { SettingTile("افزودن اطلاعات", "بازیابی از فایل پشتیبان WRON", Icons.Default.Restore, cardColor, gold, onRestore) }
             if (hasMusic) item { SettingTile("حذف موسیقی", "توقف و پاک کردن موسیقی انتخاب‌شده", Icons.Default.Delete, cardColor, gold, onRemoveMusic, Red) }
             item { SettingTile("خروج از برنامه", "بستن برنامه", Icons.Default.ExitToApp, cardColor, gold, onExit, Red) }
         }
@@ -404,8 +510,8 @@ private fun SettingTile(title: String, subtitle: String, icon: androidx.compose.
             Surface(color = gold.copy(alpha = .12f), shape = RoundedCornerShape(12.dp)) { Icon(icon, null, tint = tint, modifier = Modifier.padding(11.dp).size(24.dp)) }
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = tint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(subtitle, color = Cocoa.copy(alpha = .62f), fontSize = 11.sp)
+                Text(title, color = tone("settingsTitle", tint), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(subtitle, color = tone("settingsSubtitle", Cocoa.copy(alpha = .62f)), fontSize = 11.sp)
             }
             Icon(Icons.Default.ChevronLeft, null, tint = gold)
         }
@@ -450,10 +556,11 @@ private fun PinField(label: String, value: String, onValue: (String) -> Unit) {
 }
 
 @Composable
-private fun AdminScreen(gold: Color, bg: Color, card: Color, onColors: (Long, Long, Long) -> Unit, onMusic: () -> Unit, onBack: () -> Unit) {
+private fun AdminScreen(gold: Color, bg: Color, card: Color, customColors: Map<String, Long>, onColors: (Long, Long, Long) -> Unit, onCustomColors: (Map<String, Long>) -> Unit, onMusic: () -> Unit, onBack: () -> Unit) {
     var chosenBg by remember { mutableLongStateOf(bg.value.toLong()) }
     var chosenCard by remember { mutableLongStateOf(card.value.toLong()) }
     var chosenGold by remember { mutableLongStateOf(gold.value.toLong()) }
+    var chosenCustomColors by remember { mutableStateOf(customColors) }
     val backgrounds = listOf(0xFFFFF8E9, 0xFFF4E8D6, 0xFFF1EDE5, 0xFFEDE2D0)
     val cards = listOf(0xFFFFFDF7, 0xFFFFFFFF, 0xFFF8F0E4, 0xFFE9DCC9)
     val golds = listOf(0xFFC49A45, 0xFFB88A35, 0xFFD0AE69, 0xFF96702E)
@@ -463,6 +570,19 @@ private fun AdminScreen(gold: Color, bg: Color, card: Color, onColors: (Long, Lo
             ColorChooser("رنگ پس‌زمینه", backgrounds, chosenBg) { chosenBg = it }
             ColorChooser("رنگ کارت‌ها", cards, chosenCard) { chosenCard = it }
             ColorChooser("رنگ حاشیه و جزئیات", golds, chosenGold) { chosenGold = it }
+            Text("شخصی‌سازی رنگ هر بخش با کد HEX", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+            val colorFields = listOf(
+                "عنوان کارت" to "cardTitle", "توضیحات کارت" to "cardDescription", "تاریخ" to "date", "نوشته WRON" to "brand",
+                "آیکون تنظیمات" to "settingsIcon", "عنوان صفحات" to "pageTitle", "عنوان تنظیمات" to "settingsTitle",
+                "توضیح تنظیمات" to "settingsSubtitle", "پس‌زمینه دکمه افزودن" to "addButton", "متن افزودن" to "addText",
+                "آیکون افزودن" to "addIcon", "پس‌زمینه دکمه جست‌وجو" to "searchButton", "متن جست‌وجو" to "searchText",
+                "آیکون جست‌وجو" to "searchIcon", "دکمه ویرایش" to "editButton", "دکمه حذف" to "deleteButton",
+                "دکمه ثبت" to "saveButton", "متن دکمه ثبت" to "saveText", "ستاره روشن" to "reviewStar", "ستاره خاموش" to "reviewEmptyStar"
+            )
+            colorFields.forEach { (label, key) ->
+                HexColorEditor(label, chosenCustomColors[key] ?: defaultTone(key), onApply = { chosenCustomColors = chosenCustomColors + (key to it) })
+            }
+            Button(onClick = { onCustomColors(chosenCustomColors) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = gold)) { Text("ذخیره رنگ‌های اختصاصی") }
             SettingTile("انتخاب موسیقی", "انتخاب فایل صوتی از گوشی", Icons.Default.MusicNote, Color.White, gold, onMusic)
             Text("پیش‌نمایش", color = Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 15.dp, bottom = 7.dp))
             Surface(Modifier.fillMaxWidth().height(105.dp), color = Color(chosenCard), shape = RoundedCornerShape(16.dp), border = BorderStroke(2.dp, Color(chosenGold))) {
@@ -511,3 +631,70 @@ private fun fieldColors(gold: Color) = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Ink,
     unfocusedTextColor = Ink
 )
+
+
+private fun persianDateToday(): String {
+    val c = PersianCalendar()
+    return toPersianDigits(String.format(Locale.US, "%04d/%02d/%02d", c.get(PersianCalendar.YEAR), c.get(PersianCalendar.MONTH) + 1, c.get(PersianCalendar.DAY_OF_MONTH)))
+}
+private fun toPersianDigits(value: String): String {
+    val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
+    return value.map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
+}
+
+private fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): String {
+    val seconds = ((now - timestamp).coerceAtLeast(0L)) / 1000L
+    val value: Long
+    val unit: String
+    when {
+        seconds < 60 -> { value = seconds; unit = "ثانیه" }
+        seconds < 3600 -> { value = seconds / 60; unit = "دقیقه" }
+        seconds < 86400 -> { value = seconds / 3600; unit = "ساعت" }
+        else -> { value = seconds / 86400; unit = "روز" }
+    }
+    return toPersianDigits("$value $unit پیش")
+}
+
+@Suppress("DEPRECATION")
+private fun postWronNotification(context: android.content.Context, note: Note) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val channelId = "wron_notes"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "یادآوری یادداشت‌های WRON", NotificationManager.IMPORTANCE_DEFAULT))
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) android.app.Notification.Builder(context, channelId) else android.app.Notification.Builder(context)
+    val notification = builder.setSmallIcon(R.drawable.ic_wron).setContentTitle(note.title).setContentText(note.description.take(90))
+        .setStyle(android.app.Notification.BigTextStyle().bigText(note.description)).setAutoCancel(true).build()
+    manager.notify(note.id.toInt(), notification)
+}
+
+private fun defaultTone(key: String): Long = when (key) {
+    "cardTitle", "settingsTitle", "addText", "searchText" -> Cocoa.value.toLong()
+    "cardDescription" -> Ink.value.toLong()
+    "date", "settingsSubtitle" -> Cocoa.copy(alpha = .65f).value.toLong()
+    "brand", "reviewStar", "addIcon", "searchIcon", "pageTitle", "saveButton" -> Gold.value.toLong()
+    "settingsIcon" -> Cocoa.value.toLong()
+    "deleteButton" -> Red.value.toLong()
+    "editButton" -> Gold.value.toLong()
+    "saveText" -> Color.White.value.toLong()
+    "addButton", "searchButton" -> Color.White.value.toLong()
+    else -> Cocoa.value.toLong()
+}
+
+@Composable
+private fun HexColorEditor(label: String, initial: Long, onApply: (Long) -> Unit) {
+    var code by remember(initial) { mutableStateOf("#" + String.format(Locale.US, "%06X", initial and 0xFFFFFF)) }
+    var error by remember { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = tone("settingsTitle", Cocoa), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(value = code, onValueChange = { code = it.uppercase(Locale.US).take(7); error = "" },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("#C49A45") })
+            if (error.isNotBlank()) Text(error, color = Red, fontSize = 10.sp)
+        }
+        Button(onClick = {
+            try {
+                val parsed = android.graphics.Color.parseColor(if (code.startsWith("#")) code else "#$code").toLong() and 0xFFFFFFFFL
+                onApply(parsed); error = "اعمال شد"
+            } catch (_: Exception) { error = "کد رنگ معتبر نیست." }
+        }) { Text("اعمال") }
+    }
+}

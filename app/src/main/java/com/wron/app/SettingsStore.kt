@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 
 private val Context.wronStore by preferencesDataStore(name = "wron_settings")
 
@@ -14,7 +15,8 @@ data class WronSettings(
     val musicUri: String = "",
     val background: Long = 0xFFFFF8E9,
     val card: Long = 0xFFFFFDF7,
-    val gold: Long = 0xFFC49A45
+    val gold: Long = 0xFFC49A45,
+    val customColors: Map<String, Long> = emptyMap()
 )
 
 class SettingsStore(private val context: Context) {
@@ -26,6 +28,7 @@ class SettingsStore(private val context: Context) {
         val background = longPreferencesKey("background")
         val card = longPreferencesKey("card")
         val gold = longPreferencesKey("gold")
+        val customColors = stringPreferencesKey("custom_colors")
     }
     val settings = context.wronStore.data.map { p ->
         WronSettings(
@@ -35,7 +38,11 @@ class SettingsStore(private val context: Context) {
             musicUri = p[Keys.musicUri] ?: "",
             background = p[Keys.background] ?: 0xFFFFF8E9,
             card = p[Keys.card] ?: 0xFFFFFDF7,
-            gold = p[Keys.gold] ?: 0xFFC49A45
+            gold = p[Keys.gold] ?: 0xFFC49A45,
+            customColors = try {
+                val json = JSONObject(p[Keys.customColors] ?: "{}")
+                buildMap { json.keys().forEach { key -> put(key, json.getLong(key)) } }
+            } catch (_: Exception) { emptyMap() }
         )
     }
     suspend fun savePin(pin: String) {
@@ -46,5 +53,10 @@ class SettingsStore(private val context: Context) {
     suspend fun saveMusic(uri: String) { context.wronStore.edit { it[Keys.musicUri] = uri } }
     suspend fun saveColors(background: Long, card: Long, gold: Long) {
         context.wronStore.edit { it[Keys.background] = background; it[Keys.card] = card; it[Keys.gold] = gold }
+    }
+    suspend fun saveCustomColors(colors: Map<String, Long>) {
+        val json = JSONObject()
+        colors.forEach { (key, value) -> json.put(key, value) }
+        context.wronStore.edit { it[Keys.customColors] = json.toString() }
     }
 }
