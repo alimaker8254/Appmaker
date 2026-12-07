@@ -17,6 +17,12 @@ interface NoteDao {
     @Insert
     suspend fun insertAll(notes: List<Note>)
 
+    @Transaction
+    suspend fun replaceAll(notes: List<Note>) {
+        clearAll()
+        if (notes.isNotEmpty()) insertAll(notes)
+    }
+
     @Query("SELECT COUNT(*) FROM notes WHERE lower(trim(title)) = lower(trim(:title)) AND id != :exceptId")
     suspend fun duplicateCount(title: String, exceptId: Long = -1): Int
 
