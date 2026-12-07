@@ -1,5 +1,9 @@
 name: Build WRON APK
 
+concurrency:
+  group: wron-apk-build
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ "wron-app" ]
