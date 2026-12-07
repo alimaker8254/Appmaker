@@ -98,11 +98,10 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
     var musicPlaying by remember { mutableStateOf(false) }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
-    LaunchedEffect(settings.musicUri, settings.volume) {
+    LaunchedEffect(settings.musicUri) {
         if (settings.musicUri.isNotBlank()) {
             try {
                 player.setMediaItem(MediaItem.fromUri(settings.musicUri))
-                player.volume = settings.volume
                 player.prepare()
                 player.playWhenReady = true
                 musicPlaying = true
@@ -112,6 +111,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
             musicPlaying = false
         }
     }
+    LaunchedEffect(settings.volume) { player.volume = settings.volume }
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             try {
