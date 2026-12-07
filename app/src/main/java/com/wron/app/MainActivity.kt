@@ -129,6 +129,7 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                 val items = JSONArray()
                 dao.getAll().forEach { n -> items.put(JSONObject().put("id", n.id).put("title", n.title).put("description", n.description).put("createdAt", n.createdAt).put("updatedAt", n.updatedAt).put("edited", n.edited).put("reviewCount", n.reviewCount)) }
                 root.put("notes", items).put("background", settings.background).put("card", settings.card).put("gold", settings.gold).put("volume", settings.volume)
+                root.put("customColors", JSONObject().apply { settings.customColors.forEach { (key, value) -> put(key, value) } })
                 val output = context.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("فایل خروجی باز نشد")
                 output.bufferedWriter().use { it.write(root.toString(2)) }
                 notice = "فایل پشتیبان ذخیره شد."
@@ -150,6 +151,10 @@ private fun WronApp(dao: NoteDao, store: SettingsStore) {
                 dao.replaceAll(restored)
                 store.saveColors(root.optLong("background", settings.background), root.optLong("card", settings.card), root.optLong("gold", settings.gold))
                 store.saveVolume(root.optDouble("volume", settings.volume.toDouble()).toFloat())
+                val customJson = root.optJSONObject("customColors") ?: JSONObject()
+                val custom = mutableMapOf<String, Long>()
+                customJson.keys().forEach { key -> custom[key] = customJson.getLong(key) }
+                store.saveCustomColors(custom)
                 notice = "اطلاعات با موفقیت بازیابی شد."
             } catch (e: Exception) { notice = "بازیابی انجام نشد: " + (e.localizedMessage ?: "فایل نامعتبر") }
         }
