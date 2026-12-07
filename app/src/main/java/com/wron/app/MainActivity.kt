@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import android.icu.util.PersianCalendar
+import com.ibm.icu.util.PersianCalendar
 
 private val Cocoa = Color(0xFF4A2D22)
 private val DeepCocoa = Color(0xFF321E18)
