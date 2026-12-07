@@ -272,12 +272,16 @@ private fun LoginScreen(pin: String, error: String, onDigit: (String) -> Unit, o
         }
         if (error.isNotBlank()) Text(error, color = Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         val keys = listOf("1","2","3","4","5","6","7","8","9","⌫","0","")
-        for (row in 0..3) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (col in 0..2) {
-                    val key = keys[row * 3 + col]
-                    Box(Modifier.weight(1f).padding(vertical = 5.dp).height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, gold, RoundedCornerShape(16.dp)).clickable(enabled = key.isNotEmpty()) { if (key == "⌫") onDelete() else onDigit(key) }, contentAlignment = Alignment.Center) {
-                        Text(key, color = Cocoa, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column {
+                for (row in 0..3) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (col in 0..2) {
+                            val key = keys[row * 3 + col]
+                            Box(Modifier.weight(1f).padding(vertical = 5.dp).height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, gold, RoundedCornerShape(16.dp)).clickable(enabled = key.isNotEmpty()) { if (key == "⌫") onDelete() else onDigit(key) }, contentAlignment = Alignment.Center) {
+                                Text(key, color = Cocoa, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
@@ -288,7 +292,7 @@ private fun LoginScreen(pin: String, error: String, onDigit: (String) -> Unit, o
 }
 
 @Composable
-private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Color, focusId: Long?, onAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, onCard: (Note) -> Unit) {
+private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Color, focusId: Long?, onAdd: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit, onCard: (Note) -> Unit, onReview: (Note) -> Unit) {
     val listState = rememberLazyListState()
     LaunchedEffect(focusId, notes) {
         if (focusId != null) {
@@ -325,7 +329,7 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
         } else {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 5.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(notes, key = { it.id }) { note ->
-                    NoteCard(note, cardColor, gold, onClick = { onCard(note) })
+                    NoteCard(note, cardColor, gold, onClick = { onCard(note) }, onReview = onReview)
                 }
             }
         }
@@ -333,9 +337,11 @@ private fun HomeScreen(notes: List<Note>, bg: Color, cardColor: Color, gold: Col
 }
 
 @Composable
-private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit) {
+private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> Unit, onReview: (Note) -> Unit) {
+    var resetStar by remember(note.id) { mutableStateOf<Int?>(null) }
+    var resetCode by remember(note.id) { mutableStateOf("") }
     Surface(
-        modifier = Modifier.fillMaxWidth().height(190.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().height(204.dp).clickable(onClick = onClick),
         color = cardColor,
         shape = RoundedCornerShape(19.dp),
         border = BorderStroke(1.4.dp, gold),
@@ -344,6 +350,7 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
         Column(Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(note.title, modifier = Modifier.weight(1f), color = Cocoa, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(relativeTime(note.createdAt), color = Cocoa.copy(alpha = .55f), fontSize = 9.sp, modifier = Modifier.padding(start = 5.dp))
                 if (note.edited) {
                     Surface(color = Color(0xFFE5F0E2), shape = RoundedCornerShape(20.dp)) {
                         Text("ویرایش شده", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -354,8 +361,21 @@ private fun NoteCard(note: Note, cardColor: Color, gold: Color, onClick: () -> U
             Text(note.description, color = Ink, fontSize = 14.sp, lineHeight = 21.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
             Divider(color = gold.copy(alpha = .35f), thickness = .7.dp)
-            Text("برای گزینه‌ها لمس کنید", color = Cocoa.copy(alpha = .48f), fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 5.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                (0..4).forEach { index ->
+                    Text(if (index < note.reviewCount) "★" else "☆", color = if (index < note.reviewCount) gold else Cocoa.copy(alpha = .35f), fontSize = 21.sp,
+                        modifier = Modifier.padding(horizontal = 5.dp).clickable {
+                            if (index < note.reviewCount) resetStar = index else if (index == note.reviewCount) onReview(note.copy(reviewCount = index + 1))
+                        })
+                }
+            }
         }
+    }
+    if (resetStar != null) {
+        AlertDialog(onDismissRequest = { resetStar = null; resetCode = "" }, title = { Text("خاموش‌کردن ستاره مرور") },
+            text = { Column { Text("برای خاموش‌کردن این ستاره، عبارت WRON را وارد کنید."); OutlinedTextField(value = resetCode, onValueChange = { resetCode = it }, singleLine = true, label = { Text("عبارت تأیید") }) } },
+            confirmButton = { TextButton(onClick = { if (resetCode == "WRON") { onReview(note.copy(reviewCount = resetStar ?: 0)); resetStar = null; resetCode = "" } }) { Text("تأیید") } },
+            dismissButton = { TextButton(onClick = { resetStar = null; resetCode = "" }) { Text("انصراف") } })
     }
 }
 
@@ -537,4 +557,17 @@ private fun persianDateToday(): String {
 private fun toPersianDigits(value: String): String {
     val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
     return value.map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
+}
+
+private fun relativeTime(timestamp: Long): String {
+    val seconds = ((System.currentTimeMillis() - timestamp).coerceAtLeast(0L)) / 1000L
+    val value: Long
+    val unit: String
+    when {
+        seconds < 60 -> { value = seconds; unit = "ثانیه" }
+        seconds < 3600 -> { value = seconds / 60; unit = "دقیقه" }
+        seconds < 86400 -> { value = seconds / 3600; unit = "ساعت" }
+        else -> { value = seconds / 86400; unit = "روز" }
+    }
+    return toPersianDigits("$value $unit پیش")
 }
