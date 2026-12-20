@@ -1,25 +1,21 @@
-# WRON
+# WRON LOCK
 
-اپلیکیشن یادداشت‌برداری فارسی با طراحی کرمی، قهوه‌ای و طلایی.
+A starter Android App Locker built with Kotlin and Jetpack Compose.
 
-## ساخت APK
-این پروژه با GitHub Actions ساخته می‌شود. از زبانه Actions، اجرای workflow با نام **Build WRON APK** را انتخاب کنید. فایل خروجی با نام **WRON-debug-apk** در بخش Artifacts همان اجرا قرار می‌گیرد.
+## Build APK with GitHub Actions
+1. Open the **Actions** tab.
+2. Select **Build WRON LOCK APK**.
+3. Press **Run workflow** (or push a commit to main).
+4. Open the completed run and download **WRON-LOCK-debug-apk** from Artifacts.
 
-## ورود اولیه
-رمز ورود اولیه: **1234**. پس از ورود، از بخش تنظیم رمز ورود آن را تغییر دهید. رمز در دستگاه با PBKDF2 و salt تصادفی ذخیره می‌شود؛ متن رمز در تنظیمات ذخیره نمی‌شود.
+## Requirements
+- Android 12 (API 31) or newer
+- JDK 17 / Android SDK 35 for local builds
 
-## مدیریت
-رمز اولیه پنل مدیریت: **WRON**. این رمز پیش‌فرض را در استفاده شخصی با احتیاط نگه دارید.
+## First launch
+1. Create a PIN (4–8 digits) or an alphanumeric password.
+2. Select the apps to protect.
+3. Tap the accessibility setup button and explicitly enable WRON LOCK in Android Settings.
 
-## قابلیت‌های نسخه فعلی
-- تاریخ روز به تقویم شمسی در سربرگ صفحه اصلی
-- پنج مرحله ثبت مرور برای هر یادداشت
-- نمایش زمان نسبی ساخت یادداشت
-- اعلان اندروید با عنوان و متن کامل یادداشت
-- پشتیبان‌گیری و بازیابی یادداشت‌ها، شمار مرور و تنظیمات ظاهری/صدا با فایل JSON
-- تنظیم رنگ اجزای مختلف از طریق کد HEX در پنل مدیریت
-
-**نکته پشتیبان‌گیری:** فایل پشتیبان شامل متن یادداشت‌ها و تنظیمات ظاهری است؛ رمز ورود و مجوز دسترسی به فایل موسیقی به دلایل امنیتی و محدودیت مجوزهای اندروید در آن ذخیره نمی‌شوند. فایل پشتیبان را در محل امن نگه دارید.
-
-## فناوری‌ها
-Kotlin، Jetpack Compose، Room، DataStore و AndroidX Media3.
+## Limitations
+This is an initial sideload/debug build and has not been validated on every device. Android may delay or restrict Accessibility events and background launches. It cannot guarantee protection against force-stop, uninstall, Safe Mode, or other OS-level bypasses. QUERY_ALL_PACKAGES and Accessibility use are subject to Google Play policy. The service only observes window-state package changes and does not request window-content access.

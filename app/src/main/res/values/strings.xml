@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">WRON LOCK</string>
+    <string name="accessibility_description">تشخیص برنامه فعال برای نمایش قفل برنامه‌های انتخاب‌شده. محتوای پنجره‌ها خوانده نمی‌شود.</string>
+</resources>
