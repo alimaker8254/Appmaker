@@ -84,8 +84,8 @@ private fun MainScreen() {
                         Text("تنظیم رمز اصلی", style = MaterialTheme.typography.titleLarge)
                         Text("ابتدا یک رمز برای بازکردن برنامه‌های محافظت‌شده تعیین کنید.")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected == "PIN", { mode = "PIN" }, label = { Text("PIN") })
-                            FilterChip(selected == "TEXT", { mode = "TEXT" }, label = { Text("حروف و عدد") })
+                            FilterChip(mode == "PIN", { mode = "PIN" }, label = { Text("PIN") })
+                            FilterChip(mode == "TEXT", { mode = "TEXT" }, label = { Text("حروف و عدد") })
                         }
                         OutlinedTextField(first, { first = it; error = "" }, label = { Text("رمز") },
                             visualTransformation = PasswordVisualTransformation(),
