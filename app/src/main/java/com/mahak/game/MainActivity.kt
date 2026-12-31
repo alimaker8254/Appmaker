@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +45,7 @@ class MainActivity:ComponentActivity(){
  var coins by remember{mutableIntStateOf(1000)}
  var stage by remember{mutableIntStateOf(1)}
  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF087BD2),Color(0xFF07509D),Color(0xFF041B4A))))){
-  Scenery()
+  if(page=="home") HomeScenery() else Scenery()
   when(page){
    "home"->Home(coins,{page="game"},{page="help"},{coins+=25},{page="settings"})
    "game"->Game(stage,coins,{coins=it},{page="home"},{stage++;page="game"})
@@ -50,6 +53,10 @@ class MainActivity:ComponentActivity(){
    else->Info("تنظیمات","نسخه آزمایشی مَحَک"){page="home"}
   }
  }
+}
+
+@Composable private fun HomeScenery(){
+ Image(painter=painterResource(id=R.drawable.mahak_home_background),contentDescription="پس‌زمینه صفحه شروع بازی مَحَک",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
 }
 
 @Composable private fun Scenery(){
@@ -73,11 +80,7 @@ class MainActivity:ComponentActivity(){
    Panel{Column(Modifier.padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("👤 مهمان عزیز",color=Color.White,fontWeight=FontWeight.Bold);Text("⭐ ۰",color=gold)}}
    Column(horizontalAlignment=Alignment.End){Panel{Text("🪙 $coins  ➕",Modifier.padding(12.dp),color=Color.White,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(6.dp));GameButton("⚙",Color(0xFF354D89),settings,Modifier.size(48.dp))}
   }
-  Spacer(Modifier.weight(.7f))
-  Text("👑",fontSize=48.sp)
-  Text("مَــحَــکـ",fontSize=48.sp,color=gold,fontWeight=FontWeight.Black)
-  Panel{Text("◆ فکر کن، محک بزن، برنده شو! ◆",Modifier.padding(10.dp),color=Color.White,fontWeight=FontWeight.Bold)}
-  Spacer(Modifier.weight(1f))
+  Spacer(Modifier.weight(1.8f))
   GameButton("▶  شروع بازی",Color(0xFFFFB900),start,Modifier.fillMaxWidth().height(76.dp),true,28)
   Spacer(Modifier.height(14.dp))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
