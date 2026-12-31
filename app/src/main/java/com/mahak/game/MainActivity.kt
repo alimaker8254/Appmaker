@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -17,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
@@ -153,5 +157,31 @@ class MainActivity:ComponentActivity(){
  Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF284D8D),Color(0xFF102B61))),RoundedCornerShape(17.dp)).padding(2.dp).background(Color(0xFF15366D),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){content()}
 }
 @Composable private fun GameButton(label:String,color:Color,click:()->Unit,modifier:Modifier=Modifier,dark:Boolean=false,font:Int=20){
- Button(onClick=click,modifier=modifier,shape=RoundedCornerShape(20.dp),colors=ButtonDefaults.buttonColors(containerColor=color,contentColor=if(dark)Color(0xFF542609)else Color.White),elevation=ButtonDefaults.buttonElevation(defaultElevation=7.dp),contentPadding=PaddingValues(7.dp)){Text(label,textAlign=TextAlign.Center,fontWeight=FontWeight.Black,fontSize=font.sp,lineHeight=(font+4).sp)}
+ val shape=RoundedCornerShape(20.dp)
+ Box(
+  modifier=modifier
+   .shadow(9.dp,shape,clip=false)
+   .clip(shape)
+   .background(Brush.verticalGradient(listOf(Color(0xFFFFE1A0),Color(0xFFB96B2B),Color(0xFF713713))))
+   .border(2.dp,Brush.verticalGradient(listOf(Color(0xFFFFF0BF),Color(0xFF6A3517))),shape)
+   .clickable(onClick=click),
+  contentAlignment=Alignment.Center
+ ){
+  Canvas(Modifier.fillMaxSize()){
+   val w=size.width;val h=size.height
+   drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF9B5423),Color(0xFF713712),Color(0xFF4C260F))),topLeft=Offset(3.dp.toPx(),3.dp.toPx()),size=androidx.compose.ui.geometry.Size(w-6.dp.toPx(),h-6.dp.toPx()),cornerRadius=androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+   for(i in 0..3){
+    val y=h*(.22f+i*.18f)
+    drawLine(Color(0xFFFFD18A).copy(alpha=.12f),Offset(w*.08f,y),Offset(w*.92f,y-2.dp.toPx()),1.dp.toPx())
+   }
+   drawRoundRect(Color(0xFFFFE9B5).copy(alpha=.42f),topLeft=Offset(7.dp.toPx(),6.dp.toPx()),size=androidx.compose.ui.geometry.Size(w-14.dp.toPx(),h*.12f),cornerRadius=androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()))
+   val nail=Color(0xFF4A260F)
+   listOf(Offset(10.dp.toPx(),10.dp.toPx()),Offset(w-10.dp.toPx(),10.dp.toPx()),Offset(10.dp.toPx(),h-10.dp.toPx()),Offset(w-10.dp.toPx(),h-10.dp.toPx())).forEach{
+    drawCircle(nail,2.5.dp.toPx(),it)
+    drawCircle(Color(0xFFFFD99A),1.dp.toPx(),it-Offset(.7.dp.toPx(),.7.dp.toPx()))
+   }
+   drawRoundRect(Color(0xFFFFE9B5).copy(alpha=.55f),topLeft=Offset(4.dp.toPx(),4.dp.toPx()),size=androidx.compose.ui.geometry.Size(w-8.dp.toPx(),h-8.dp.toPx()),cornerRadius=androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),style=Stroke(1.dp.toPx()))
+  }
+  Text(label,Modifier.padding(horizontal=9.dp,vertical=7.dp),color=Color(0xFFFFF4D9),textAlign=TextAlign.Center,fontWeight=FontWeight.Black,fontSize=font.sp,lineHeight=(font+4).sp)
+ }
 }
