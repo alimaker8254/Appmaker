@@ -103,7 +103,9 @@ class MainActivity:ComponentActivity(){
  var selected by remember{mutableStateOf(listOf<Int>())}
  var dragPosition by remember{mutableStateOf<Offset?>(null)}
  var won by remember{mutableStateOf(false)}
- val valid=setOf("مبارک","بار","کار","بام","رام")
+ var currentWord by remember{mutableStateOf("")}
+ val sentenceWords=listOf("کار","ما")
+ val valid=setOf("مبارک","بار","کار","بام","رام","ما")
  val tone= remember { ToneGenerator(AudioManager.STREAM_MUSIC,72) }
  DisposableEffect(tone){ onDispose { tone.release() } }
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=14.dp, vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -144,8 +146,9 @@ class MainActivity:ComponentActivity(){
         change.consume()
        }else{
         val word=path.joinToString(""){letters[it]}
+        currentWord=word
         if(word in valid&&word !in answers)answers.add(word)
-        if("مبارک" in answers)won=true
+        if(sentenceWords.all{it in answers})won=true
         selected=emptyList()
         dragPosition=null
         break
@@ -208,12 +211,29 @@ class MainActivity:ComponentActivity(){
     }
    }
   }
-  Spacer(Modifier.height(6.dp))
-  Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){repeat(6){i->Box(Modifier.weight(1f).height(46.dp).background(Color(0xFF092A65),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){Text(answers.lastOrNull()?.getOrNull(i)?.toString()?: "",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)}}}
-  Spacer(Modifier.weight(.2f))
+  Spacer(Modifier.height(8.dp))
+  Panel{
+   Column(Modifier.fillMaxWidth().padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+    Text("کلمه‌ای که ساختی",color=Color(0xFFFFD76A),fontWeight=FontWeight.Bold,fontSize=14.sp)
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+     val shown=if(selected.isNotEmpty()) selected.joinToString(""){letters[it]} else currentWord
+     repeat(maxOf(1,shown.length)){i->Box(Modifier.size(38.dp).background(Color(0xFF092A65),RoundedCornerShape(8.dp)).border(1.dp,Color(0xFF62DFFF),RoundedCornerShape(8.dp)),contentAlignment=Alignment.Center){Text(shown.getOrNull(i)?.toString()?: "",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)}}
+    }
+    Spacer(Modifier.height(10.dp))
+    Text("جمله را کامل کن",color=Color(0xFFFFD76A),fontWeight=FontWeight.Bold,fontSize=14.sp)
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+     sentenceWords.forEach{target->val found=target in answers;Box(Modifier.weight(1f).height(44.dp).background(if(found)Color(0xFF236A42) else Color(0xFF092A65),RoundedCornerShape(9.dp)).border(1.5.dp,if(found)Color(0xFFFFD76A) else Color(0xFF62DFFF),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){Text(if(found)target else "؟ ؟",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)}}
+    }
+    Spacer(Modifier.height(5.dp))
+    Text("کلمات پیدا‌شده: "+answers.filter{it in sentenceWords}.joinToString("  •  "),color=Color.White.copy(alpha=.9f),fontSize=12.sp)
+   }
+  }
+  Spacer(Modifier.weight(.15f))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
    GameButton("💡 راهنما\n۱۰ سکه",Color(0xFF078DEB),{if(coins>=10){setCoins(coins-10);answers.add("بار")}},Modifier.weight(1f).height(74.dp),font=15)
-   GameButton("↻ پاک کردن",Color(0xFF48C927),{answers.clear();won=false},Modifier.weight(1f).height(74.dp),font=18)
+   GameButton("↻ پاک کردن",Color(0xFF48C927),{answers.clear();won=false;currentWord=""},Modifier.weight(1f).height(74.dp),font=18)
   }
   if(won){Spacer(Modifier.height(8.dp));GameButton("🎉 مرحله بعد",Color(0xFFFFB900),next,Modifier.fillMaxWidth().height(52.dp),true)}
  }
