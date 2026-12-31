@@ -1,6 +1,8 @@
 package com.mahak.game
 
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -98,8 +101,11 @@ class MainActivity:ComponentActivity(){
 @Composable private fun Game(stage:Int,coins:Int,setCoins:(Int)->Unit,back:()->Unit,next:()->Unit){
  val answers= remember{mutableStateListOf<String>()}
  var selected by remember{mutableStateOf(listOf<Int>())}
+ var dragPosition by remember{mutableStateOf<Offset?>(null)}
  var won by remember{mutableStateOf(false)}
  val valid=setOf("مبارک","بار","کار","بام","رام")
+ val tone= remember { ToneGenerator(AudioManager.STREAM_MUSIC,72) }
+ DisposableEffect(tone){ onDispose { tone.release() } }
  Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=14.dp, vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    GameButton("Ⅱ",Color(0xFF1768C5),back,Modifier.size(48.dp))
@@ -110,30 +116,97 @@ class MainActivity:ComponentActivity(){
   Panel{Text("کلمات را با کشیدن انگشت به هم وصل کن تا کلمه بسازی.",Modifier.padding(12.dp),color=Color.White,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)}
   Spacer(Modifier.weight(.2f))
   BoxWithConstraints(Modifier.fillMaxWidth().weight(2.7f),contentAlignment=Alignment.Center){
+   val circleSize=minOf(maxWidth,maxHeight)
    val picked=selected
-   Canvas(Modifier.fillMaxSize().pointerInput(Unit){
-    awaitEachGesture{
-     val down=awaitFirstDown()
-     val radius=min(size.width,size.height)*.09f
-     fun hit(p:Offset)=points.indices.firstOrNull{(Offset(size.width*points[it].first,size.height*points[it].second)-p).getDistance()<radius*1.3f}
-     val path=mutableListOf<Int>();hit(down.position)?.let{path.add(it)}
-     selected=path.toList()
-     while(true){
-      val e=awaitPointerEvent();val ch=e.changes.first()
-      if(ch.pressed){val idx=hit(ch.position);if(idx!=null&&idx !in path){path.add(idx);selected=path.toList()}}
-      else{val word=path.joinToString(""){letters[it]};if(word in valid&&word !in answers)answers.add(word);if("مبارک" in answers)won=true;selected=emptyList();break}
+   Box(Modifier.size(circleSize),contentAlignment=Alignment.Center){
+    Canvas(Modifier.fillMaxSize().pointerInput(Unit){
+     awaitEachGesture{
+      val down=awaitFirstDown()
+      val side=min(size.width,size.height).toFloat()
+      val radius=side*.092f
+      fun centerOf(i:Int)=Offset(side*points[i].first,side*points[i].second)
+      fun hit(p:Offset)=points.indices.firstOrNull{(centerOf(it)-p).getDistance()<radius*1.25f}
+      val path=mutableListOf<Int>()
+      hit(down.position)?.let{path.add(it);tone.startTone(ToneGenerator.TONE_PROP_BEEP,65)}
+      selected=path.toList()
+      dragPosition=down.position
+      while(true){
+       val event=awaitPointerEvent()
+       val change=event.changes.first()
+       dragPosition=change.position
+       if(change.pressed){
+        val idx=hit(change.position)
+        if(idx!=null&&idx !in path){
+         path.add(idx)
+         selected=path.toList()
+         tone.startTone(ToneGenerator.TONE_PROP_ACK,75)
+        }
+        change.consume()
+       }else{
+        val word=path.joinToString(""){letters[it]}
+        if(word in valid&&word !in answers)answers.add(word)
+        if("مبارک" in answers)won=true
+        selected=emptyList()
+        dragPosition=null
+        break
+       }
+      }
+     }
+    }){
+     val side=min(size.width,size.height)
+     val center=Offset(side/2f,side/2f)
+     val r=side*.445f
+     // Perfectly concentric portal rings.
+     drawCircle(Color(0xFF032D69).copy(alpha=.78f),r,center)
+     drawCircle(Brush.radialGradient(listOf(Color(0xFF168DDA),Color(0xFF0753A4),Color(0xFF03295F)),center,r),r*.94f,center)
+     drawCircle(Color(0xFF65F2FF),r,center,style=Stroke(8.dp.toPx()))
+     drawCircle(Color(0xFFB6FBFF).copy(alpha=.8f),r*.955f,center,style=Stroke(2.dp.toPx()))
+     drawCircle(Color(0xFF27CFFF).copy(alpha=.72f),r*.84f,center,style=Stroke(2.dp.toPx()))
+     drawCircle(Color(0xFF9AF7FF).copy(alpha=.28f),r*.79f,center,style=Stroke(1.dp.toPx()))
+     // Fine engraved radial marks and diamond ornaments.
+     for(i in 0 until 72){
+      val a=(i*Math.PI/36.0)
+      val ux=kotlin.math.cos(a).toFloat();val uy=kotlin.math.sin(a).toFloat()
+      val major=i%6==0
+      val inner=r*(if(major).865f else .89f)
+      val outer=r*(if(major).925f else .91f)
+      drawLine(if(major)Color(0xFFB8FCFF) else Color(0xFF56DDFB).copy(alpha=.6f),center+Offset(ux,uy)*inner,center+Offset(ux,uy)*outer,(if(major)2f else 1f).dp.toPx(),cap=StrokeCap.Round)
+     }
+     for(i in 0 until 6){
+      val a=(-Math.PI/2.0)+(i*Math.PI/3.0)
+      val p=center+Offset(kotlin.math.cos(a).toFloat(),kotlin.math.sin(a).toFloat())*(r*.72f)
+      val d=side*.018f
+      val diamond=Path().apply{moveTo(p.x,p.y-d);lineTo(p.x+d,p.y);lineTo(p.x,p.y+d);lineTo(p.x-d,p.y);close()}
+      drawPath(diamond,Color(0xFF9BFAFF))
+      drawPath(diamond,Color(0xFF087BC2),style=Stroke(1.dp.toPx()))
+     }
+     val cs=points.map{Offset(side*it.first,side*it.second)}
+     for(i in 0 until (picked.size-1).coerceAtLeast(0)){
+      drawLine(Color(0xFF542A05).copy(alpha=.55f),cs[picked[i]],cs[picked[i+1]],13.dp.toPx(),cap=StrokeCap.Round)
+      drawLine(Brush.linearGradient(listOf(Color(0xFFFFF2A6),Color(0xFFFFB51B),Color(0xFFFFE77A)),cs[picked[i]],cs[picked[i+1]]),cs[picked[i]],cs[picked[i+1]],8.dp.toPx(),cap=StrokeCap.Round)
+     }
+     if(picked.isNotEmpty()&&dragPosition!=null){
+      val from=cs[picked.last()]
+      drawLine(Color(0xFFFFD85A).copy(alpha=.35f),from,dragPosition!!,16.dp.toPx(),cap=StrokeCap.Round)
+      drawLine(Brush.linearGradient(listOf(Color(0xFFFFF4B2),Color(0xFFFFB51B)),from,dragPosition!!),from,dragPosition!!,8.dp.toPx(),cap=StrokeCap.Round)
+      drawCircle(Color(0xFFFFF0A0),5.dp.toPx(),dragPosition!!)
+     }
+     cs.forEachIndexed{index,p->
+      val rr=side*.092f
+      drawCircle(Color(0xFF291B0B).copy(alpha=.55f),rr+3.dp.toPx(),p+Offset(0f,5.dp.toPx()))
+      drawCircle(Color(0xFF713A0B),rr+2.dp.toPx(),p)
+      drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4B0),Color(0xFFFFC52E),Color(0xFFB96A08)),p,rr),rr,p)
+      drawCircle(Color(0xFFFFF0A0),rr,p,style=Stroke(3.dp.toPx()))
+      drawCircle(Color(0xFF8C4A0B),rr-4.dp.toPx(),p,style=Stroke(1.dp.toPx()))
+      drawCircle(Color.White.copy(alpha=.35f),rr*.67f,p-Offset(rr*.18f,rr*.22f),style=Stroke(1.dp.toPx()))
      }
     }
-   }){
-    val center=Offset(size.width/2,size.height/2);val r=min(size.width,size.height)*.43f
-    drawCircle(Color(0xFF0756A5).copy(alpha=.55f),r,center)
-    drawCircle(cyan,r,center,style=Stroke(8.dp.toPx()))
-    drawCircle(Color(0xFF8DF4FF).copy(alpha=.5f),r*.91f,center,style=Stroke(3.dp.toPx()))
-    val cs=points.map{Offset(size.width*it.first,size.height*it.second)}
-    for(i in 0 until (picked.size-1).coerceAtLeast(0))drawLine(gold,cs[picked[i]],cs[picked[i+1]],8.dp.toPx(),cap=StrokeCap.Round)
-    cs.forEach{p->drawCircle(Color(0xFF8A4A00),min(size.width,size.height)*.09f,p+Offset(0f,5.dp.toPx()));drawCircle(Brush.verticalGradient(listOf(Color(0xFFFFE66B),Color(0xFFFFA900))),min(size.width,size.height)*.085f,p);drawCircle(Color(0xFFFFF1A0),min(size.width,size.height)*.085f,p,style=Stroke(3.dp.toPx()))}
+    points.forEachIndexed{i,p->
+     Box(Modifier.align(Alignment.TopStart).offset(circleSize*p.first-24.dp,circleSize*p.second-25.dp).size(48.dp),contentAlignment=Alignment.Center){
+      Text(letters[i],fontSize=30.sp,color=Color(0xFF542609),fontWeight=FontWeight.Black)
+     }
+    }
    }
-   points.forEachIndexed{i,p->Box(Modifier.align(Alignment.TopStart).offset(maxWidth*p.first-24.dp,maxHeight*p.second-25.dp).size(48.dp),contentAlignment=Alignment.Center){Text(letters[i],fontSize=30.sp,color=Color(0xFF542609),fontWeight=FontWeight.Black)}}
   }
   Spacer(Modifier.height(6.dp))
   Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){repeat(6){i->Box(Modifier.weight(1f).height(46.dp).background(Color(0xFF092A65),RoundedCornerShape(9.dp)),contentAlignment=Alignment.Center){Text(answers.lastOrNull()?.getOrNull(i)?.toString()?: "",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)}}}
