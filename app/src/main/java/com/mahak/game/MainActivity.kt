@@ -146,7 +146,7 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.height(22.dp));GameButton("بازگشت",Color(0xFF078DEB),back,Modifier.fillMaxWidth().height(58.dp))
  }
 }
-@Composable private fun Panel(content:@Composable()->Unit){
+@Composable private fun Panel(content: @Composable () -> Unit){
  Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF284D8D),Color(0xFF102B61))),RoundedCornerShape(17.dp)).padding(2.dp).background(Color(0xFF15366D),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){content()}
 }
 @Composable private fun GameButton(label:String,color:Color,click:()->Unit,modifier:Modifier=Modifier,dark:Boolean=false,font:Int=20){
