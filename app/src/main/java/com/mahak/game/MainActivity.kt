@@ -21,12 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -88,7 +90,24 @@ class MainActivity:ComponentActivity(){
    Column(horizontalAlignment=Alignment.End){Panel{Text("🪙 $coins  ➕",Modifier.padding(12.dp),color=Color.White,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(6.dp));GameButton("⚙",Color(0xFF354D89),settings,Modifier.size(48.dp))}
   }
   Spacer(Modifier.weight(1.8f))
-  Image(painter=painterResource(id=R.drawable.start_button),contentDescription="شروع بازی",modifier=Modifier.fillMaxWidth().height(100.dp).clickable(onClick=start),contentScale=ContentScale.Fit)
+  val startPainter=painterResource(id=R.drawable.start_button)
+  Image(
+   painter=startPainter,
+   contentDescription="شروع بازی",
+   modifier=Modifier.fillMaxWidth().height(100.dp).pointerInput(startPainter,start){
+    detectTapGestures{tap->
+     if(startPainter is BitmapPainter){
+      val bitmap=startPainter.image
+      val x=(tap.x/size.width*bitmap.width).toInt().coerceIn(0,bitmap.width-1)
+      val y=(tap.y/size.height*bitmap.height).toInt().coerceIn(0,bitmap.height-1)
+      val pixel=IntArray(1)
+      bitmap.readPixels(pixel,startX=x,startY=y, bufferWidth=1,bufferHeight=1)
+      if((pixel[0] ushr 24) > 24) start()
+     }else start()
+    }
+   },
+   contentScale=ContentScale.Fit
+  )
   Spacer(Modifier.height(14.dp))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
    GameButton("📖\nآموزش بازی",Color(0xFF078DEB),help,Modifier.weight(1f).height(100.dp),font=18)
