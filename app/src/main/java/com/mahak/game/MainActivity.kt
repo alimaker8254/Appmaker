@@ -88,7 +88,7 @@ class MainActivity:ComponentActivity(){
    Column(horizontalAlignment=Alignment.End){Panel{Text("🪙 $coins  ➕",Modifier.padding(12.dp),color=Color.White,fontWeight=FontWeight.Bold)};Spacer(Modifier.height(6.dp));GameButton("⚙",Color(0xFF354D89),settings,Modifier.size(48.dp))}
   }
   Spacer(Modifier.weight(1.8f))
-  GameButton("▶  شروع بازی",Color(0xFFFFB900),start,Modifier.fillMaxWidth().height(76.dp),true,28)
+  Image(painter=painterResource(id=R.drawable.start_button),contentDescription="شروع بازی",modifier=Modifier.fillMaxWidth().height(100.dp).clickable(onClick=start),contentScale=ContentScale.Fit)
   Spacer(Modifier.height(14.dp))
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
    GameButton("📖\nآموزش بازی",Color(0xFF078DEB),help,Modifier.weight(1f).height(100.dp),font=18)
