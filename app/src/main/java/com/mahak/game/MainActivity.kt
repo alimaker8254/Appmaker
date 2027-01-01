@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -91,21 +94,40 @@ class MainActivity:ComponentActivity(){
   }
   Spacer(Modifier.weight(1.8f))
   val startPainter=painterResource(id=R.drawable.start_button)
+  var startPressed by remember { mutableStateOf(false) }
+  val startScale by animateFloatAsState(
+   targetValue=if(startPressed) .965f else 1f,
+   animationSpec=spring(dampingRatio=.52f,stiffness=650f),
+   label="startButtonPress"
+  )
   Image(
    painter=startPainter,
    contentDescription="شروع بازی",
-   modifier=Modifier.fillMaxWidth().height(100.dp).pointerInput(startPainter,start){
-    detectTapGestures{tap->
-     if(startPainter is BitmapPainter){
-      val bitmap=startPainter.image
-      val x=(tap.x/size.width*bitmap.width).toInt().coerceIn(0,bitmap.width-1)
-      val y=(tap.y/size.height*bitmap.height).toInt().coerceIn(0,bitmap.height-1)
-      val pixel=IntArray(1)
-      bitmap.readPixels(pixel,startX=x,startY=y,width=1,height=1)
-      if((pixel[0] ushr 24) > 24) start()
-     }else start()
+   modifier=Modifier
+    .fillMaxWidth()
+    .height(100.dp)
+    .graphicsLayer {
+     scaleX=startScale
+     scaleY=startScale
+     translationY=if(startPressed) 2.dp.toPx() else 0f
     }
-   },
+    .pointerInput(startPainter,start){
+     detectTapGestures(onPress={tap->
+      startPressed=true
+      val released=tryAwaitRelease()
+      startPressed=false
+      if(released){
+       if(startPainter is BitmapPainter){
+        val bitmap=startPainter.image
+        val x=(tap.x/size.width*bitmap.width).toInt().coerceIn(0,bitmap.width-1)
+        val y=(tap.y/size.height*bitmap.height).toInt().coerceIn(0,bitmap.height-1)
+        val pixel=IntArray(1)
+        bitmap.readPixels(pixel,startX=x,startY=y,width=1,height=1)
+        if((pixel[0] ushr 24)>24) start()
+       }else start()
+      }
+     })
+    },
    contentScale=ContentScale.Fit
   )
   Spacer(Modifier.height(14.dp))
