@@ -101,7 +101,7 @@ class MainActivity:ComponentActivity(){
       val x=(tap.x/size.width*bitmap.width).toInt().coerceIn(0,bitmap.width-1)
       val y=(tap.y/size.height*bitmap.height).toInt().coerceIn(0,bitmap.height-1)
       val pixel=IntArray(1)
-      bitmap.readPixels(pixel,startX=x,startY=y, bufferWidth=1,bufferHeight=1)
+      bitmap.readPixels(pixel,startX=x,startY=y,width=1,height=1)
       if((pixel[0] ushr 24) > 24) start()
      }else start()
     }
